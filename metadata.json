@@ -1,0 +1,6 @@
+{
+  "name": "DevSam Academy",
+  "description": "Colorful Soft Indigo-Violet and pastel coaching, live batches, standalone PDF notes, and database-driven exam goal marketplace powered by Firebase Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

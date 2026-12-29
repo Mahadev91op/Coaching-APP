@@ -1,0 +1,299 @@
+{
+  "entities": {
+    "Course": {
+      "title": "Course",
+      "description": "Shared read-only coaching batch catalog managed via Admin Web Panel or console.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Display title of the coaching batch." },
+        "subtitle": { "type": "string", "description": "Short tagline or exam goal." },
+        "category": { "type": "string", "enum": ["Class 11", "Class 12", "JEE/NEET", "College"] },
+        "medium": { "type": "string", "enum": ["Hindi", "English", "Bengali"] },
+        "instructorName": { "type": "string" },
+        "instructorRole": { "type": "string" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "mrpInr": { "type": "integer" },
+        "priceInr": { "type": "integer" },
+        "durationLabel": { "type": "string" },
+        "highlights": { "type": "array" },
+        "thumbnailKey": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "sampleVideoId": { "type": "string", "description": "Unlisted YouTube video ID." },
+        "featured": { "type": "boolean" },
+        "lessonCount": { "type": "integer" }
+      },
+      "required": ["title", "category", "medium", "instructorName", "mrpInr", "priceInr"]
+    },
+    "StandaloneNote": {
+      "title": "StandaloneNote",
+      "description": "Standalone PDF notes sold separately from courses.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "category": { "type": "string", "enum": ["Class 11", "Class 12", "JEE/NEET", "College"] },
+        "medium": { "type": "string", "enum": ["Hindi", "English", "Bengali"] },
+        "pageCount": { "type": "integer" },
+        "rating": { "type": "number" },
+        "mrpInr": { "type": "integer" },
+        "priceInr": { "type": "integer" },
+        "coverKey": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "pdfUrl": { "type": "string" },
+        "samplePages": { "type": "array" }
+      },
+      "required": ["title", "subject", "category", "medium", "pageCount", "priceInr"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student profile and referral status owned by the signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "phoneE164": { "type": "string", "description": "Optional verified mobile number in E.164 format." },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi"] },
+        "selectedCategory": { "type": "string", "enum": ["All", "Class 11", "Class 12", "JEE/NEET", "College"] },
+        "selectedGoalPath": { "type": "array", "description": "Ordered array of node IDs from goal_catalog/main." },
+        "selectedGoalLabel": { "type": "string", "description": "Formatted academic goal label, e.g. 12th - Arts - Bihar Board." },
+        "notificationConsent": { "type": "boolean" },
+        "streakDays": { "type": "integer" },
+        "referralCode": { "type": "string" },
+        "referredByCode": { "type": "string" },
+        "referralDiscountAvailable": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "email", "selectedCategory", "streakDays", "referralCode", "referralDiscountAvailable", "createdAt", "updatedAt"]
+    },
+    "GoalCatalog": {
+      "title": "GoalCatalog",
+      "description": "Single admin-managed read-only catalog document powering Popular Exams, All Exams, Other Offerings, cascading drill nodes, and feature toggles.",
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "featuresConfig": { "type": "object" },
+        "popularExams": { "type": "array" },
+        "allExams": { "type": "array" },
+        "otherOfferings": { "type": "array" },
+        "drillNodes": { "type": "array" }
+      },
+      "required": ["schemaVersion", "featuresConfig", "popularExams", "allExams", "otherOfferings", "drillNodes"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Per-user course or note progress, completed DPPs, and quiz score.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["COURSE", "NOTE"] },
+        "title": { "type": "string" },
+        "completedLessonIds": { "type": "array" },
+        "completedDppIds": { "type": "array" },
+        "lastLessonId": { "type": "string" },
+        "progressPercent": { "type": "integer" },
+        "quizScore": { "type": "integer" },
+        "enrolledAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" }
+      },
+      "required": ["itemId", "itemType", "title", "completedLessonIds", "completedDppIds", "progressPercent", "enrolledAt", "updatedAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Saved standalone note bookmarks owned by the user.",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string" },
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" }
+      },
+      "required": ["noteId", "title", "subject", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Manual UPI QR + UTR payment order awaiting Admin Panel verification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "itemId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["COURSE", "NOTE"] },
+        "itemTitle": { "type": "string" },
+        "mrpInr": { "type": "integer" },
+        "salePriceInr": { "type": "integer" },
+        "discountInr": { "type": "integer" },
+        "finalAmountInr": { "type": "integer" },
+        "couponCode": { "type": "string" },
+        "orderCode": { "type": "string" },
+        "batchBannerUrl": { "type": "string" },
+        "upiIdUsed": { "type": "string" },
+        "paymentNote": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["UPI_MANUAL", "RAZORPAY"] },
+        "utrNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_VERIFICATION", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "userName", "userEmail", "itemId", "itemType", "itemTitle", "mrpInr", "salePriceInr", "discountInr", "finalAmountInr", "paymentMethod", "utrNumber", "status", "createdAt"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Student referral code registry for 50% discount offers.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "ownerUserId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "discountPercent": { "type": "integer" },
+        "usageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" }
+      },
+      "required": ["code", "ownerUserId", "ownerName", "discountPercent", "usageCount", "createdAt"]
+    },
+    "Batch": {
+      "title": "Batch",
+      "description": "Admin-managed batch catalog powering Batches feed and Batch Detail screens.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "classTag": { "type": "string" },
+        "medium": { "type": "string" },
+        "board": { "type": "string" },
+        "goalTags": { "type": "array" },
+        "startDateLabel": { "type": "string" },
+        "statusLabel": { "type": "string" },
+        "durationLabel": { "type": "string" },
+        "validityLabel": { "type": "string" },
+        "supportContact": { "type": "string" },
+        "subjectsSummary": { "type": "string" },
+        "bannerUrl": { "type": "string" },
+        "mrpInr": { "type": "integer" },
+        "salePriceInr": { "type": "integer" },
+        "offerBannerText": { "type": "string" },
+        "highlights": { "type": "array" },
+        "demoVideos": { "type": "array" },
+        "teachers": { "type": "array" },
+        "tests": { "type": "array" },
+        "faqs": { "type": "array" },
+        "isEnabled": { "type": "boolean" }
+      },
+      "required": ["title", "classTag", "medium", "board", "mrpInr", "salePriceInr", "isEnabled"]
+    },
+    "BatchChapter": {
+      "title": "BatchChapter",
+      "description": "Subject folder and chapter list (lectures, PDFs, DPPs) for a batch.",
+      "type": "object",
+      "properties": {
+        "batchId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "chapterCount": { "type": "integer" },
+        "chapters": { "type": "array" }
+      },
+      "required": ["batchId", "subjectName", "chapterCount"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Community announcements and live YouTube notices for batches.",
+      "type": "object",
+      "properties": {
+        "batchId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "message": { "type": "string" },
+        "liveLink": { "type": "string" },
+        "bannerUrl": { "type": "string" },
+        "postedLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["batchId", "authorName", "message", "postedLabel"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Admin-managed promo coupons applied in Order Summary.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "discountPercent": { "type": "integer" },
+        "flatDiscountInr": { "type": "integer" },
+        "minOrderInr": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "description": { "type": "string" }
+      },
+      "required": ["code", "isActive", "description"]
+    },
+    "PaymentConfig": {
+      "title": "PaymentConfig",
+      "description": "Live UPI ID, merchant name, support contacts, and QR countdown timer config.",
+      "type": "object",
+      "properties": {
+        "upiId": { "type": "string" },
+        "merchantName": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "supportPhone": { "type": "string" },
+        "timerSeconds": { "type": "integer" },
+        "enabledMethods": { "type": "array" }
+      },
+      "required": ["upiId", "merchantName", "timerSeconds"]
+    }
+  },
+  "firestore": {
+    "/goal_catalog/{docId}": {
+      "schema": { "$ref": "#/entities/GoalCatalog" },
+      "description": "Read-only single config document (main) driving exam/goal selection without hardcoding."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Public read-only coaching batch catalog (zero PII)."
+    },
+    "/standaloneNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/StandaloneNote" },
+      "description": "Public read-only standalone PDF notes catalog (zero PII)."
+    },
+    "/batches/{batchId}": {
+      "schema": { "$ref": "#/entities/Batch" },
+      "description": "Read-only full batch catalog for signed-in students."
+    },
+    "/batch_chapters/{docId}": {
+      "schema": { "$ref": "#/entities/BatchChapter" },
+      "description": "Read-only subject folders and chapter lectures/PDFs."
+    },
+    "/announcements/{docId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Read-only batch community announcements and live YouTube links."
+    },
+    "/coupons/{code}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Read-only admin promo coupons."
+    },
+    "/payment_config/{docId}": {
+      "schema": { "$ref": "#/entities/PaymentConfig" },
+      "description": "Read-only live UPI payment settings (main)."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only student profile containing PII."
+    },
+    "/users/{userId}/enrollments/{itemId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Owner-only lesson progress, DPP checkmarks, and quiz scores."
+    },
+    "/users/{userId}/bookmarks/{noteId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Owner-only saved standalone note bookmarks."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Manual UPI orders created by student and verified by admin backend."
+    },
+    "/referrals/{code}": {
+      "schema": { "$ref": "#/entities/Referral" },
+      "description": "Shared referral code registry for 50% discount verification."
+    }
+  }
+}

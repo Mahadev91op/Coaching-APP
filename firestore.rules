@@ -1,0 +1,310 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['All', 'Class 11', 'Class 12', 'JEE/NEET', 'College'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('phoneE164' in data) || data.phoneE164 == null || (data.phoneE164 is string && data.phoneE164.size() <= 20)) &&
+             (!('preferredLanguage' in data) || data.preferredLanguage in ['en', 'hi']) &&
+             data.selectedCategory is string && isValidCategory(data.selectedCategory) &&
+             (!('selectedGoalPath' in data) || (data.selectedGoalPath is list && data.selectedGoalPath.size() <= 8 && (data.selectedGoalPath.size() == 0 || data.selectedGoalPath[0] is string))) &&
+             (!('selectedGoalLabel' in data) || data.selectedGoalLabel == null || (data.selectedGoalLabel is string && data.selectedGoalLabel.size() <= 120)) &&
+             (!('notificationConsent' in data) || data.notificationConsent is bool) &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+             data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 24 &&
+             (!('referredByCode' in data) || data.referredByCode == null || (data.referredByCode is string && data.referredByCode.size() <= 24)) &&
+             data.referralDiscountAvailable is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEnrollment(data) {
+      return data.itemId is string && isValidId(data.itemId) &&
+             data.itemType in ['COURSE', 'NOTE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.completedLessonIds is list && data.completedLessonIds.size() <= 200 &&
+             (data.completedLessonIds.size() == 0 || data.completedLessonIds[0] is string) &&
+             data.completedDppIds is list && data.completedDppIds.size() <= 200 &&
+             (data.completedDppIds.size() == 0 || data.completedDppIds[0] is string) &&
+             (!('lastLessonId' in data) || (data.lastLessonId is string && data.lastLessonId.size() <= 128)) &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             (!('quizScore' in data) || (data.quizScore is int && data.quizScore >= 0 && data.quizScore <= 100)) &&
+             data.enrolledAt is timestamp && data.enrolledAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBookmark(data) {
+      return data.noteId is string && isValidId(data.noteId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+             data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 120 &&
+             data.itemId is string && isValidId(data.itemId) &&
+             data.itemType in ['COURSE', 'NOTE'] &&
+             data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 160 &&
+             data.mrpInr is int && data.mrpInr >= 0 && data.mrpInr <= 500000 &&
+             data.salePriceInr is int && data.salePriceInr >= 0 && data.salePriceInr <= 500000 &&
+             data.discountInr is int && data.discountInr >= 0 && data.discountInr <= 500000 &&
+             data.finalAmountInr is int && data.finalAmountInr >= 0 && data.finalAmountInr <= 500000 &&
+              (!('couponCode' in data) || (data.couponCode is string && data.couponCode.size() <= 32)) &&
+              (!('orderCode' in data) || (data.orderCode is string && data.orderCode.size() <= 32)) &&
+              (!('batchBannerUrl' in data) || data.batchBannerUrl == null || (data.batchBannerUrl is string && data.batchBannerUrl.size() <= 500)) &&
+              (!('upiIdUsed' in data) || data.upiIdUsed == null || (data.upiIdUsed is string && data.upiIdUsed.size() <= 120)) &&
+              (!('paymentNote' in data) || data.paymentNote == null || (data.paymentNote is string && data.paymentNote.size() <= 200)) &&
+              (!('razorpayOrderId' in data) || data.razorpayOrderId == null || (data.razorpayOrderId is string && data.razorpayOrderId.size() <= 80)) &&
+              (!('razorpayPaymentId' in data) || data.razorpayPaymentId == null || (data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 80)) &&
+              (!('paymentStatus' in data) || data.paymentStatus == null || data.paymentStatus in ['PAYMENT_PENDING', 'CAPTURED', 'VERIFIED', 'FAILED']) &&
+              data.paymentMethod in ['UPI_MANUAL', 'RAZORPAY'] &&
+              data.utrNumber is string && data.utrNumber.size() >= 6 && data.utrNumber.size() <= 40 &&
+              data.utrNumber.matches('^[a-zA-Z0-9_\\-]+$') &&
+              data.status in ['PENDING_VERIFICATION', 'PAYMENT_PENDING', 'APPROVED', 'REJECTED'] &&
+              data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidReferral(data) {
+      return data.code is string && isValidId(data.code) && data.code.size() >= 4 && data.code.size() <= 24 &&
+             data.ownerUserId is string && data.ownerUserId == request.auth.uid &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.discountPercent is int && data.discountPercent >= 1 && data.discountPercent <= 90 &&
+             data.usageCount is int && data.usageCount >= 0 && data.usageCount <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- 1. Shared Read-Only Catalog Collections (Zero PII) ---
+    // Managed externally via Admin SDK / Admin Web Panel. Clients have read-only access.
+    match /goal_catalog/{docId} {
+      allow get: if isValidId(docId) && docId == 'main';
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /courses/{courseId} {
+      allow get: if isSignedIn() && isValidId(courseId);
+      allow list: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /standaloneNotes/{noteId} {
+      allow get: if isSignedIn() && isValidId(noteId);
+      allow list: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /batches/{batchId} {
+      allow get: if isSignedIn() && isValidId(batchId);
+      allow list: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /batch_chapters/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /announcements/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /coupons/{code} {
+      allow get: if isSignedIn() && isValidId(code);
+      allow list: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /payment_config/{docId} {
+      allow get: if isSignedIn() && isValidId(docId) && docId == 'main';
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /referral_config/{docId} {
+      allow get: if isSignedIn() && isValidId(docId) && docId == 'main';
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // Server-only vault for rotatable secrets (e.g., Razorpay key secret & webhook secret).
+    // Strictly denied to ALL mobile clients; accessible only via backend Admin SDK.
+    match /admin_secrets/{docId} {
+      allow read, write: if false;
+    }
+
+    // --- 2. Private User Profile (Contains PII: Strictly Owner-Only) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'selectedCategory',
+                         'streakDays', 'referralCode', 'referralDiscountAvailable',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl', 'phoneE164',
+                         'preferredLanguage', 'selectedCategory', 'selectedGoalPath',
+                         'selectedGoalLabel', 'notificationConsent',
+                         'streakDays', 'referralCode', 'referredByCode',
+                         'referralDiscountAvailable', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'photoUrl', 'phoneE164', 'preferredLanguage',
+                         'selectedCategory', 'selectedGoalPath', 'selectedGoalLabel',
+                         'notificationConsent',
+                         'streakDays', 'referredByCode', 'referralDiscountAvailable',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      // --- 2a. User Enrollments & Study Progress Subcollection ---
+      match /enrollments/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().itemId == itemId &&
+                         incoming().keys().hasAll([
+                           'itemId', 'itemType', 'title', 'completedLessonIds',
+                           'completedDppIds', 'progressPercent', 'enrolledAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'itemId', 'itemType', 'title', 'completedLessonIds',
+                           'completedDppIds', 'lastLessonId', 'progressPercent',
+                           'quizScore', 'enrolledAt', 'updatedAt'
+                         ]) &&
+                         isValidEnrollment(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidEnrollment(incoming()) &&
+                         incoming().itemId == existing().itemId &&
+                         incoming().itemType == existing().itemType &&
+                         incoming().enrolledAt == existing().enrolledAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'completedLessonIds', 'completedDppIds', 'lastLessonId',
+                           'progressPercent', 'quizScore', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      // --- 2b. User Note Bookmarks Subcollection ---
+      match /bookmarks/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         incoming().noteId == noteId &&
+                         incoming().keys().hasAll(['noteId', 'title', 'subject', 'createdAt']) &&
+                         incoming().keys().hasOnly(['noteId', 'title', 'subject', 'createdAt']) &&
+                         isValidBookmark(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+    }
+
+    // --- 3. Orders (Manual UPI + UTR Verification) ---
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      // Students can only submit orders with PENDING_VERIFICATION or PAYMENT_PENDING status (never self-approve)
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       incoming().status in ['PENDING_VERIFICATION', 'PAYMENT_PENDING'] &&
+                       incoming().keys().hasAll([
+                         'userId', 'userName', 'userEmail', 'itemId', 'itemType',
+                         'itemTitle', 'mrpInr', 'salePriceInr', 'discountInr',
+                         'finalAmountInr', 'paymentMethod', 'utrNumber', 'status', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'userName', 'userEmail', 'itemId', 'itemType',
+                         'itemTitle', 'mrpInr', 'salePriceInr', 'discountInr',
+                         'finalAmountInr', 'couponCode', 'orderCode', 'batchBannerUrl',
+                         'upiIdUsed', 'paymentNote', 'razorpayOrderId', 'razorpayPaymentId',
+                         'paymentStatus', 'paymentMethod', 'utrNumber',
+                         'status', 'createdAt'
+                       ]) &&
+                       isValidOrder(incoming());
+
+      allow update, delete: if false;
+    }
+
+    // --- 4. Referrals (50% Discount Codes) ---
+    match /referrals/{code} {
+      allow get: if isSignedIn() && isValidId(code);
+      allow list: if isSignedIn() && existing().ownerUserId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(code) &&
+                       incoming().code == code &&
+                       incoming().usageCount == 0 &&
+                       incoming().keys().hasAll([
+                         'code', 'ownerUserId', 'ownerName', 'discountPercent',
+                         'usageCount', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'code', 'ownerUserId', 'ownerName', 'discountPercent',
+                         'usageCount', 'createdAt'
+                       ]) &&
+                       isValidReferral(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}
