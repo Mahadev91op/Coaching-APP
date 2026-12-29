@@ -524,7 +524,20 @@ fun OrderSummaryScreen(
                 }
             }
 
-            if (isRazorpayReady && serverStatus == PaymentServerStatus.OFFLINE) {
+            if (isRazorpayReady && (
+                    serverStatus == PaymentServerStatus.OFFLINE ||
+                    serverStatus == PaymentServerStatus.OUTDATED_SERVER ||
+                    serverStatus == PaymentServerStatus.KEYS_MISSING
+                )
+            ) {
+                val (statusTitle, statusDesc) = when (serverStatus) {
+                    PaymentServerStatus.OUTDATED_SERVER -> "Backend Redeploy Required" to
+                        "Render is live but missing /health. Push updated razorpay-backend-example and redeploy."
+                    PaymentServerStatus.KEYS_MISSING -> "Server Razorpay Keys Missing" to
+                        "Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Render Environment Variables."
+                    else -> "Payment Server Waking Up" to
+                        "Server did not respond yet. Retry before paying."
+                }
                 item {
                     Surface(
                         color = ApexTheme.colors.amber.background,
@@ -550,12 +563,12 @@ fun OrderSummaryScreen(
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 Text(
-                                    text = "Payment Server Waking Up",
+                                    text = statusTitle,
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = ApexTheme.colors.amber.foreground,
                                 )
                                 Text(
-                                    text = "Server did not respond yet. Retry before paying.",
+                                    text = statusDesc,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ApexTheme.colors.slateText,
                                 )

@@ -19,6 +19,8 @@ import java.util.concurrent.TimeUnit
 enum class PaymentServerStatus {
     CHECKING,
     READY,
+    OUTDATED_SERVER,
+    KEYS_MISSING,
     OFFLINE,
 }
 
@@ -89,18 +91,30 @@ class RazorpayPaymentService {
         return key.startsWith("rzp_") && url.startsWith("https://")
     }
 
-    suspend fun checkServerHealth(backendBaseUrl: String): Result<Boolean> = withContext(Dispatchers.IO) {
+    suspend fun checkServerHealth(backendBaseUrl: String): PaymentServerStatus = withContext(Dispatchers.IO) {
         runCatching {
             val cleanBase = backendBaseUrl.trimEnd('/')
-            if (!cleanBase.startsWith("https://")) return@runCatching false
+            if (!cleanBase.startsWith("https://")) return@runCatching PaymentServerStatus.OFFLINE
             val request = Request.Builder()
                 .url("$cleanBase/health")
                 .get()
                 .build()
             warmUpClient.newCall(request).execute().use { response ->
-                response.isSuccessful
+                val raw = response.body?.string().orEmpty()
+                when {
+                    response.code == 404 -> PaymentServerStatus.OUTDATED_SERVER
+                    response.isSuccessful -> {
+                        val json = runCatching { JSONObject(raw) }.getOrNull()
+                        if (json != null && json.has("credentialsReady") && !json.optBoolean("credentialsReady", false)) {
+                            PaymentServerStatus.KEYS_MISSING
+                        } else {
+                            PaymentServerStatus.READY
+                        }
+                    }
+                    else -> PaymentServerStatus.OFFLINE
+                }
             }
-        }
+        }.getOrDefault(PaymentServerStatus.OFFLINE)
     }
 
     private suspend fun executeWithWarmupRetry(
@@ -157,7 +171,11 @@ class RazorpayPaymentService {
                 if (!response.isSuccessful) {
                     val msg = runCatching { JSONObject(raw).optString("error") }.getOrNull()
                         ?.takeIf { it.isNotBlank() }
-                        ?: "Could not start payment (${response.code})."
+                        ?: if (response.code == 404) {
+                            "Render server is running outdated code (missing /razorpay/create-order). Redeploy razorpay-backend-example."
+                        } else {
+                            "Could not start payment (${response.code})."
+                        }
                     throw IllegalStateException(msg)
                 }
                 val obj = JSONObject(raw)

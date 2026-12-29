@@ -660,8 +660,7 @@ private fun AuthenticatedAppShell(
             return
         }
         serverStatus = PaymentServerStatus.CHECKING
-        val ok = razorpayService.checkServerHealth(backendUrl).getOrDefault(false)
-        serverStatus = if (ok) PaymentServerStatus.READY else PaymentServerStatus.OFFLINE
+        serverStatus = razorpayService.checkServerHealth(backendUrl)
     }
 
     suspend fun runVerifyAndUnlock(pending: PendingRazorpayPayment) {

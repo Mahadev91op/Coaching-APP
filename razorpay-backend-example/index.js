@@ -8,29 +8,42 @@
 import crypto from "node:crypto";
 import express from "express";
 import Razorpay from "razorpay";
-import admin from "firebase-admin";
+import { initializeApp, cert, applicationDefault, getApps } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
 
 const app = express();
 
+// Minimal CORS support so health checks & admin dashboards can verify status cleanly
+app.use((req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization,X-Razorpay-Signature");
+  if (req.method === "OPTIONS") return res.status(204).end();
+  return next();
+});
+
 // Raw body needed for webhook HMAC verification
-app.use("/razorpay/webhook", express.raw({ type: "application/json" }));
+app.use(["/razorpay/webhook", "/api/razorpay/webhook"], express.raw({ type: "application/json" }));
 app.use(express.json({ limit: "256kb" }));
 
-const serviceAccountJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
-if (serviceAccountJson) {
-  const parsed = JSON.parse(serviceAccountJson);
-  admin.initializeApp({
-    credential: admin.credential.cert(parsed),
-  });
-} else {
-  admin.initializeApp();
-}
+const DEFAULT_DATABASE_ID = "ai-studio-android-apexhub-74167615-d9bf-4f21-b27a-48fea99ba50c";
+const firestoreDatabaseId = String(process.env.FIRESTORE_DATABASE_ID || DEFAULT_DATABASE_ID).trim();
 
-const firestoreDatabaseId = String(process.env.FIRESTORE_DATABASE_ID || "").trim();
-const db = admin.firestore();
-if (firestoreDatabaseId) {
-  db.settings({ databaseId: firestoreDatabaseId });
-}
+const serviceAccountRaw = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
+const firebaseApp =
+  getApps()[0] ||
+  (serviceAccountRaw
+    ? initializeApp({ credential: cert(JSON.parse(serviceAccountRaw)) })
+    : initializeApp({ credential: applicationDefault() }));
+
+// Official firebase-admin v12 named-database initializer (avoids Firestore already-initialized errors)
+const db =
+  firestoreDatabaseId && firestoreDatabaseId !== "(default)"
+    ? getFirestore(firebaseApp, firestoreDatabaseId)
+    : getFirestore(firebaseApp);
+
+const authAdmin = getAuth(firebaseApp);
 
 let cachedCreds = { keyId: "", keySecret: "", webhookSecret: "", fetchedAt: 0 };
 
@@ -83,7 +96,7 @@ async function requireAuth(req, res, next) {
     return res.status(401).json({ error: "Missing Firebase ID token." });
   }
   try {
-    req.user = await admin.auth().verifyIdToken(header.slice(7));
+    req.user = await authAdmin.verifyIdToken(header.slice(7));
     return next();
   } catch {
     return res.status(401).json({ error: "Invalid or expired sign-in session." });
@@ -97,7 +110,9 @@ async function computeAuthoritativePricing(uid, itemId, itemType, couponCode) {
   }
   const collection = itemType === "NOTE" ? "standaloneNotes" : "batches";
   const snap = await db.collection(collection).doc(cleanItemId).get();
-  if (!snap.exists) throw new Error("Item not found in catalog.");
+  if (!snap.exists) {
+    throw new Error(`Item '${cleanItemId}' not found in Firestore collection '${collection}'.`);
+  }
   const item = snap.data();
   const salePriceInr = Number(itemType === "NOTE" ? item.priceInr : item.salePriceInr) || 0;
   const mrpInr = Number(item.mrpInr) || salePriceInr;
@@ -146,7 +161,7 @@ async function computeAuthoritativePricing(uid, itemId, itemType, couponCode) {
 
 async function atomicUnlockOrder(orderRef, orderData, paymentId, signatureVerified) {
   const batch = db.batch();
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   batch.update(orderRef, {
     status: "APPROVED",
     paymentStatus: "VERIFIED",
@@ -181,7 +196,7 @@ async function atomicUnlockOrder(orderRef, orderData, paymentId, signatureVerifi
     const refDoc = db.collection("referrals").doc(orderData.couponCode);
     const refSnap = await refDoc.get();
     if (refSnap.exists) {
-      batch.update(refDoc, { usageCount: admin.firestore.FieldValue.increment(1) });
+      batch.update(refDoc, { usageCount: FieldValue.increment(1) });
     }
   }
 
@@ -196,7 +211,7 @@ app.get("/", (_req, res) => {
   });
 });
 
-app.get("/health", async (_req, res) => {
+app.get(["/health", "/api/health"], async (_req, res) => {
   try {
     const creds = await getRazorpayCredentials();
     return res.json({
@@ -216,7 +231,7 @@ app.get("/health", async (_req, res) => {
   }
 });
 
-app.post("/razorpay/create-order", requireAuth, async (req, res) => {
+app.post(["/razorpay/create-order", "/api/razorpay/create-order"], requireAuth, async (req, res) => {
   try {
     const { itemId, itemType, couponCode, orderCode } = req.body || {};
     const { creds, client } = await getRazorpayClient();
@@ -252,7 +267,7 @@ app.post("/razorpay/create-order", requireAuth, async (req, res) => {
       paymentStatus: "PAYMENT_PENDING",
       utrNumber: rzpOrder.id,
       status: "PAYMENT_PENDING",
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     });
 
     return res.json({
@@ -269,7 +284,7 @@ app.post("/razorpay/create-order", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/razorpay/verify-and-unlock", requireAuth, async (req, res) => {
+app.post(["/razorpay/verify-and-unlock", "/api/razorpay/verify-and-unlock"], requireAuth, async (req, res) => {
   try {
     const { firestoreOrderId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body || {};
     const cleanFsOrderId = String(firestoreOrderId || "").trim();
@@ -327,7 +342,7 @@ app.post("/razorpay/verify-and-unlock", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/razorpay/webhook", async (req, res) => {
+app.post(["/razorpay/webhook", "/api/razorpay/webhook"], async (req, res) => {
   try {
     const signature = String(req.headers["x-razorpay-signature"] || "").trim();
     const creds = await getRazorpayCredentials();
@@ -363,5 +378,23 @@ app.post("/razorpay/webhook", async (req, res) => {
   }
 });
 
-const port = process.env.PORT || 8080;
-app.listen(port, () => console.log(`Razorpay backend listening on :${port}`));
+// Clean JSON error handler for malformed payloads
+app.use((err, _req, res, _next) => {
+  console.error("Unhandled backend error:", err.message);
+  return res.status(400).json({ error: "Invalid request payload." });
+});
+
+const port = Number(process.env.PORT) || 8080;
+app.listen(port, "0.0.0.0", () => {
+  console.log(
+    JSON.stringify({
+      msg: "devsam-razorpay-backend listening",
+      port,
+      databaseId: firestoreDatabaseId,
+      hasServiceAccountJson: Boolean(serviceAccountRaw),
+      hasEnvKeyId: Boolean(process.env.RAZORPAY_KEY_ID),
+      hasEnvKeySecret: Boolean(process.env.RAZORPAY_KEY_SECRET),
+      hasEnvWebhookSecret: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET),
+    })
+  );
+});
