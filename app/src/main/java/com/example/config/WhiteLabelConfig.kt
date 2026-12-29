@@ -13,7 +13,8 @@ object WhiteLabelConfig {
     const val REFERRAL_DISCOUNT_PERCENT = 50
     const val PROMO_COUPON_CODE = ""
 
-    // Payment config: 100% Razorpay Standard Checkout (public Key ID + backend URL in Secrets panel)
+    // Payment config: 100% Razorpay Standard Checkout (public Key ID in Secrets panel; secret stays strictly on backend)
+    const val DEFAULT_PAYMENT_BACKEND_URL = "https://coaching-app-3bc1.onrender.com"
     // Set to true only for local offline testing without Razorpay; false hides Demo Enroll/Buy buttons
     const val ENABLE_DEMO_ENROLL = false
 

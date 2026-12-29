@@ -304,7 +304,16 @@ class BatchRepository(private val context: Context) {
         val seed = loadSeedBundle().paymentConfig
         return try {
             val snap = db.collection("payment_config").document("main").get().await()
-            snap.toObject(PaymentConfig::class.java)?.takeIf { it.upiId.isNotBlank() } ?: seed
+            if (!snap.exists()) {
+                seed
+            } else {
+                val remote = snap.toObject(PaymentConfig::class.java) ?: seed
+                remote.copy(
+                    merchantName = remote.merchantName.ifBlank { seed.merchantName },
+                    whatsappNumber = remote.whatsappNumber.ifBlank { seed.whatsappNumber },
+                    supportPhone = remote.supportPhone.ifBlank { seed.supportPhone },
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

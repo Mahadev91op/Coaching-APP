@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.CouponItem
 import com.example.data.OrderDraft
+import com.example.data.PaymentServerStatus
 import com.example.ui.components.AsyncDrawableImage
 import com.example.ui.components.batchBannerDrawable
 import com.example.ui.theme.ApexTheme
@@ -81,7 +82,12 @@ import kotlinx.coroutines.launch
 fun OrderSummaryScreen(
     draft: OrderDraft,
     isRazorpayReady: Boolean = false,
+    hasKeyId: Boolean = false,
+    resolvedBackendHost: String = "",
     isStartingRazorpay: Boolean = false,
+    isWakingServer: Boolean = false,
+    serverStatus: PaymentServerStatus = PaymentServerStatus.CHECKING,
+    onRetryServerCheck: () -> Unit = {},
     onBack: () -> Unit,
     onOpenCoupons: () -> Unit,
     onRemoveCoupon: () -> Unit,
@@ -166,7 +172,7 @@ fun OrderSummaryScreen(
                             .height(48.dp)
                             .testTag("order_summary_proceed_button"),
                     ) {
-                        if (isStartingRazorpay) {
+                        if (isStartingRazorpay || isWakingServer) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(16.dp),
                                 strokeWidth = 2.dp,
@@ -174,7 +180,7 @@ fun OrderSummaryScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "OPENING...",
+                                text = if (isWakingServer) "WAKING SERVER..." else "OPENING...",
                                 style = MaterialTheme.typography.labelLarge,
                             )
                         } else {
@@ -507,6 +513,64 @@ fun OrderSummaryScreen(
                             PaymentMethodChip(Icons.Outlined.AccountBalance, "NetBank")
                             PaymentMethodChip(Icons.Outlined.AccountBalanceWallet, "Wallets")
                         }
+                        if (isRazorpayReady && serverStatus == PaymentServerStatus.CHECKING) {
+                            Text(
+                                text = "Connecting to payment server...",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ApexTheme.colors.mutedText,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isRazorpayReady && serverStatus == PaymentServerStatus.OFFLINE) {
+                item {
+                    Surface(
+                        color = ApexTheme.colors.amber.background,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, ApexTheme.colors.amber.foreground.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("razorpay_server_offline_notice"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = null,
+                                tint = ApexTheme.colors.amber.foreground,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "Payment Server Waking Up",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = ApexTheme.colors.amber.foreground,
+                                )
+                                Text(
+                                    text = "Server did not respond yet. Retry before paying.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ApexTheme.colors.slateText,
+                                )
+                            }
+                            TextButton(
+                                onClick = onRetryServerCheck,
+                                modifier = Modifier.testTag("razorpay_retry_server_button"),
+                            ) {
+                                Text(
+                                    text = "Retry",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -534,12 +598,16 @@ fun OrderSummaryScreen(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Razorpay Setup Required",
+                                    text = "Razorpay Key ID Required",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = ApexTheme.colors.amber.foreground,
                                 )
                                 Text(
-                                    text = "Add RAZORPAY_KEY_ID and PAYMENT_BACKEND_URL in AI Studio Secrets to enable live checkout. Secret key stays strictly on the server.",
+                                    text = if (!hasKeyId && resolvedBackendHost.isNotBlank()) {
+                                        "Backend connected to $resolvedBackendHost. Add your public RAZORPAY_KEY_ID in AI Studio Secrets (or payment_config/main) to enable live checkout. Secret key stays strictly on the server."
+                                    } else {
+                                        "Add RAZORPAY_KEY_ID and PAYMENT_BACKEND_URL in AI Studio Secrets to enable live checkout. Secret key stays strictly on the server."
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ApexTheme.colors.slateText,
                                 )

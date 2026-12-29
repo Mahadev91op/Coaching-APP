@@ -71,6 +71,7 @@ import com.example.data.OnboardingPreferences
 import com.example.data.OnboardingSnapshot
 import com.example.data.OrderDraft
 import com.example.data.PaymentConfig
+import com.example.data.PaymentServerStatus
 import com.example.data.PendingPaymentStore
 import com.example.data.PendingRazorpayPayment
 import com.example.data.RazorpayPaymentService
@@ -610,6 +611,8 @@ private fun AuthenticatedAppShell(
     var isDemoEnrolling by remember { mutableStateOf(false) }
     var demoBuyingNoteId by remember { mutableStateOf<String?>(null) }
     var isStartingRazorpay by remember { mutableStateOf(false) }
+    var isWakingServer by remember { mutableStateOf(false) }
+    var serverStatus by remember { mutableStateOf(PaymentServerStatus.CHECKING) }
     var isVerifyingPending by remember { mutableStateOf(false) }
     var activeRzpFirestoreOrderId by remember { mutableStateOf("") }
     var activeRzpOrderId by remember { mutableStateOf("") }
@@ -650,6 +653,17 @@ private fun AuthenticatedAppShell(
         isBatchesLoading = false
     }
 
+    suspend fun pingPaymentServer() {
+        val backendUrl = razorpayService.resolveBackendUrl(paymentConfig)
+        if (!backendUrl.startsWith("https://")) {
+            serverStatus = PaymentServerStatus.OFFLINE
+            return
+        }
+        serverStatus = PaymentServerStatus.CHECKING
+        val ok = razorpayService.checkServerHealth(backendUrl).getOrDefault(false)
+        serverStatus = if (ok) PaymentServerStatus.READY else PaymentServerStatus.OFFLINE
+    }
+
     suspend fun runVerifyAndUnlock(pending: PendingRazorpayPayment) {
         val backendUrl = razorpayService.resolveBackendUrl(paymentConfig)
         if (!backendUrl.startsWith("https://")) {
@@ -663,10 +677,17 @@ private fun AuthenticatedAppShell(
             return
         }
         isVerifyingPending = true
-        razorpayService.verifyAndUnlock(backendUrl, token, pending)
+        isWakingServer = false
+        razorpayService.verifyAndUnlock(
+            backendBaseUrl = backendUrl,
+            firebaseIdToken = token,
+            pending = pending,
+            onWakingServer = { isWakingServer = true },
+        )
             .onSuccess {
                 pendingStore.clear()
                 currentDraft = null
+                serverStatus = PaymentServerStatus.READY
                 overlay = BatchFlowOverlay.PaymentSuccess(
                     itemId = pending.itemId,
                     itemType = pending.itemType,
@@ -678,6 +699,7 @@ private fun AuthenticatedAppShell(
             .onFailure { err ->
                 viewModel.notify(err.message ?: "Verification pending — tap Retry in Profile.")
             }
+        isWakingServer = false
         isVerifyingPending = false
     }
 
@@ -720,11 +742,12 @@ private fun AuthenticatedAppShell(
             return
         }
         if (!razorpayService.isConfigured(paymentConfig)) {
-            viewModel.notify("Add RAZORPAY_KEY_ID & PAYMENT_BACKEND_URL in Secrets to enable live Razorpay payments.")
+            viewModel.notify("Add RAZORPAY_KEY_ID in Secrets to enable live Razorpay payments.")
             return
         }
         if (isStartingRazorpay) return
         isStartingRazorpay = true
+        isWakingServer = false
         flowScope.launch {
             val token = runCatching { Firebase.auth.currentUser?.getIdToken(false)?.await()?.token }.getOrNull()
             val backendUrl = razorpayService.resolveBackendUrl(paymentConfig)
@@ -740,7 +763,9 @@ private fun AuthenticatedAppShell(
                 itemType = draft.itemType,
                 couponCode = draft.appliedCouponCode,
                 orderCode = draft.orderCode,
+                onWakingServer = { isWakingServer = true },
             ).onSuccess { order ->
+                serverStatus = PaymentServerStatus.READY
                 activeRzpFirestoreOrderId = order.firestoreOrderId
                 activeRzpOrderId = order.razorpayOrderId
                 runCatching {
@@ -761,8 +786,10 @@ private fun AuthenticatedAppShell(
                     viewModel.notify(err.message ?: "Could not open Razorpay Checkout.")
                 }
             }.onFailure { err ->
-                viewModel.notify(err.message ?: "Unable to start Razorpay checkout. Please try again.")
+                serverStatus = PaymentServerStatus.OFFLINE
+                viewModel.notify(err.message ?: "Unable to reach payment server. Please retry.")
             }
+            isWakingServer = false
             isStartingRazorpay = false
         }
     }
@@ -779,6 +806,9 @@ private fun AuthenticatedAppShell(
             }
             is BatchFlowOverlay.Announcements -> {
                 activeBatchAnnouncements = batchRepo.loadAnnouncements(ov.batchId)
+            }
+            BatchFlowOverlay.OrderSummary -> {
+                pingPaymentServer()
             }
             else -> Unit
         }
@@ -915,10 +945,20 @@ private fun AuthenticatedAppShell(
                         )
 
                         BatchFlowOverlay.OrderSummary -> if (activeDraft != null) {
+                            val resolvedBackendHost = remember(paymentConfig) {
+                                razorpayService.resolveBackendUrl(paymentConfig)
+                                    .removePrefix("https://")
+                                    .substringBefore("/")
+                            }
                             OrderSummaryScreen(
                                 draft = activeDraft,
                                 isRazorpayReady = razorpayService.isConfigured(paymentConfig),
+                                hasKeyId = razorpayService.resolveKeyId(paymentConfig).startsWith("rzp_"),
+                                resolvedBackendHost = resolvedBackendHost,
                                 isStartingRazorpay = isStartingRazorpay,
+                                isWakingServer = isWakingServer,
+                                serverStatus = serverStatus,
+                                onRetryServerCheck = { flowScope.launch { pingPaymentServer() } },
                                 onBack = {
                                     overlay = if (activeDraft.itemType == "NOTE") {
                                         null

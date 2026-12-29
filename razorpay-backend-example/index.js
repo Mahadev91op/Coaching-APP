@@ -1,7 +1,7 @@
 /**
- * DevSam Academy — Secure Razorpay Server Verification Blueprint (Node.js / Express)
+ * DevSam Academy — Secure Razorpay Server Verification Backend (Node.js / Express)
  *
- * Host on Cloud Run, Firebase Cloud Functions, Render, or Railway.
+ * Host on Render, Railway, Cloud Run, or Firebase Cloud Functions.
  * Keeps RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET strictly on the server.
  * Atomically approves orders AND unlocks users/{uid}/enrollments/{itemId} on verified capture.
  */
@@ -14,25 +14,54 @@ const app = express();
 
 // Raw body needed for webhook HMAC verification
 app.use("/razorpay/webhook", express.raw({ type: "application/json" }));
-app.use(express.json());
+app.use(express.json({ limit: "256kb" }));
 
-admin.initializeApp();
+const serviceAccountJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
+if (serviceAccountJson) {
+  const parsed = JSON.parse(serviceAccountJson);
+  admin.initializeApp({
+    credential: admin.credential.cert(parsed),
+  });
+} else {
+  admin.initializeApp();
+}
+
+const firestoreDatabaseId = String(process.env.FIRESTORE_DATABASE_ID || "").trim();
 const db = admin.firestore();
-// Use your named Firestore database ID from firebase_applet_config.xml if applicable:
-// const db = admin.firestore(); db.settings({ databaseId: process.env.FIRESTORE_DATABASE_ID });
+if (firestoreDatabaseId) {
+  db.settings({ databaseId: firestoreDatabaseId });
+}
 
 let cachedCreds = { keyId: "", keySecret: "", webhookSecret: "", fetchedAt: 0 };
+
+function safeHexEquals(expectedHex, providedHex) {
+  const expected = String(expectedHex || "").trim();
+  const provided = String(providedHex || "").trim();
+  if (!expected || !provided || expected.length !== provided.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(provided, "hex"));
+  } catch {
+    return false;
+  }
+}
 
 async function getRazorpayCredentials() {
   const now = Date.now();
   if (cachedCreds.keyId && cachedCreds.keySecret && now - cachedCreds.fetchedAt < 60_000) {
     return cachedCreds;
   }
-  const secretSnap = await db.collection("admin_secrets").doc("razorpay").get();
-  const data = secretSnap.exists ? secretSnap.data() : {};
-  const keyId = String(data.keyId || process.env.RAZORPAY_KEY_ID || "").trim();
-  const keySecret = String(data.keySecret || process.env.RAZORPAY_KEY_SECRET || "").trim();
-  const webhookSecret = String(data.webhookSecret || process.env.RAZORPAY_WEBHOOK_SECRET || "").trim();
+  let vaultData = {};
+  try {
+    const secretSnap = await db.collection("admin_secrets").doc("razorpay").get();
+    if (secretSnap.exists) {
+      vaultData = secretSnap.data() || {};
+    }
+  } catch (err) {
+    console.warn("Could not read admin_secrets/razorpay, falling back to env vars:", err.message);
+  }
+  const keyId = String(vaultData.keyId || process.env.RAZORPAY_KEY_ID || "").trim();
+  const keySecret = String(vaultData.keySecret || process.env.RAZORPAY_KEY_SECRET || "").trim();
+  const webhookSecret = String(vaultData.webhookSecret || process.env.RAZORPAY_WEBHOOK_SECRET || "").trim();
   cachedCreds = { keyId, keySecret, webhookSecret, fetchedAt: now };
   return cachedCreds;
 }
@@ -62,8 +91,12 @@ async function requireAuth(req, res, next) {
 }
 
 async function computeAuthoritativePricing(uid, itemId, itemType, couponCode) {
+  const cleanItemId = String(itemId || "").trim();
+  if (!cleanItemId || cleanItemId.length > 128) {
+    throw new Error("Invalid item ID.");
+  }
   const collection = itemType === "NOTE" ? "standaloneNotes" : "batches";
-  const snap = await db.collection(collection).doc(itemId).get();
+  const snap = await db.collection(collection).doc(cleanItemId).get();
   if (!snap.exists) throw new Error("Item not found in catalog.");
   const item = snap.data();
   const salePriceInr = Number(itemType === "NOTE" ? item.priceInr : item.salePriceInr) || 0;
@@ -87,9 +120,11 @@ async function computeAuthoritativePricing(uid, itemId, itemType, couponCode) {
         db.collection("referrals").doc(cleanCode).get(),
       ]);
       const cfg = refConfigSnap.exists ? refConfigSnap.data() : { isEnabled: false };
-      if (cfg.isEnabled && refSnap.exists && refSnap.data().ownerUserId !== uid) {
-        if (salePriceInr >= (Number(cfg.minOrderInr) || 0)) {
-          const pct = Number(cfg.discountPercent) || 0;
+      if (cfg.isEnabled && salePriceInr >= (Number(cfg.minOrderInr) || 0)) {
+        const isPromoCode = cfg.promoCode && cleanCode === String(cfg.promoCode).trim().toUpperCase();
+        const isValidFriendRef = refSnap.exists && refSnap.data().ownerUserId !== uid;
+        if (isPromoCode || isValidFriendRef) {
+          const pct = Math.min(90, Math.max(0, Number(cfg.discountPercent) || 0));
           const raw = Math.floor((salePriceInr * pct) / 100);
           const cap = Number(cfg.maxDiscountInr) || 0;
           discountInr = Math.min(salePriceInr, cap > 0 ? Math.min(raw, cap) : raw);
@@ -153,6 +188,34 @@ async function atomicUnlockOrder(orderRef, orderData, paymentId, signatureVerifi
   await batch.commit();
 }
 
+app.get("/", (_req, res) => {
+  res.json({
+    ok: true,
+    service: "devsam-razorpay-backend",
+    health: "/health",
+  });
+});
+
+app.get("/health", async (_req, res) => {
+  try {
+    const creds = await getRazorpayCredentials();
+    return res.json({
+      ok: true,
+      service: "devsam-razorpay-backend",
+      databaseBound: Boolean(firestoreDatabaseId),
+      credentialsReady: Boolean(creds.keyId && creds.keySecret),
+      webhookReady: Boolean(creds.webhookSecret),
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    return res.status(503).json({
+      ok: false,
+      service: "devsam-razorpay-backend",
+      error: "Backend credentials check failed.",
+    });
+  }
+});
+
 app.post("/razorpay/create-order", requireAuth, async (req, res) => {
   try {
     const { itemId, itemType, couponCode, orderCode } = req.body || {};
@@ -167,7 +230,7 @@ app.post("/razorpay/create-order", requireAuth, async (req, res) => {
       amount: amountPaise,
       currency: "INR",
       receipt: String(orderCode || `DSA-${Date.now()}`).slice(0, 40),
-      notes: { uid: req.user.uid, itemId, itemType },
+      notes: { uid: req.user.uid, itemId: String(itemId), itemType: itemType === "NOTE" ? "NOTE" : "COURSE" },
     });
 
     const orderRef = db.collection("orders").doc();
@@ -175,7 +238,7 @@ app.post("/razorpay/create-order", requireAuth, async (req, res) => {
       userId: req.user.uid,
       userName: String(req.user.name || "Student").slice(0, 100),
       userEmail: String(req.user.email || "student@devsamacademy.in").slice(0, 120),
-      itemId,
+      itemId: String(itemId),
       itemType: itemType === "NOTE" ? "NOTE" : "COURSE",
       itemTitle: pricing.title.slice(0, 160),
       mrpInr: pricing.mrpInr,
@@ -209,22 +272,38 @@ app.post("/razorpay/create-order", requireAuth, async (req, res) => {
 app.post("/razorpay/verify-and-unlock", requireAuth, async (req, res) => {
   try {
     const { firestoreOrderId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body || {};
+    const cleanFsOrderId = String(firestoreOrderId || "").trim();
+    const cleanRzpOrderId = String(razorpayOrderId || "").trim();
+    const cleanPaymentId = String(razorpayPaymentId || "").trim();
+    const cleanSignature = String(razorpaySignature || "").trim();
+
+    if (!cleanFsOrderId || !cleanRzpOrderId || !cleanPaymentId || !cleanSignature) {
+      return res.status(400).json({ error: "Incomplete payment verification payload." });
+    }
+
     const creds = await getRazorpayCredentials();
+    if (!creds.keySecret) {
+      return res.status(503).json({ error: "Server payment secret is not configured." });
+    }
+
     const expected = crypto
       .createHmac("sha256", creds.keySecret)
-      .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+      .update(`${cleanRzpOrderId}|${cleanPaymentId}`)
       .digest("hex");
 
-    if (!expected || expected !== razorpaySignature) {
+    if (!safeHexEquals(expected, cleanSignature)) {
       return res.status(400).json({ error: "Payment signature verification failed." });
     }
 
-    const orderRef = db.collection("orders").doc(firestoreOrderId);
+    const orderRef = db.collection("orders").doc(cleanFsOrderId);
     const snap = await orderRef.get();
     if (!snap.exists || snap.data().userId !== req.user.uid) {
       return res.status(404).json({ error: "Order record not found." });
     }
     const orderData = snap.data();
+    if (orderData.razorpayOrderId && orderData.razorpayOrderId !== cleanRzpOrderId) {
+      return res.status(400).json({ error: "Order ID mismatch." });
+    }
     if (orderData.status === "APPROVED") {
       return res.json({
         orderId: orderRef.id,
@@ -235,7 +314,7 @@ app.post("/razorpay/verify-and-unlock", requireAuth, async (req, res) => {
       });
     }
 
-    await atomicUnlockOrder(orderRef, orderData, razorpayPaymentId, true);
+    await atomicUnlockOrder(orderRef, orderData, cleanPaymentId, true);
     return res.json({
       orderId: orderRef.id,
       itemId: orderData.itemId,
@@ -250,13 +329,18 @@ app.post("/razorpay/verify-and-unlock", requireAuth, async (req, res) => {
 
 app.post("/razorpay/webhook", async (req, res) => {
   try {
-    const signature = req.headers["x-razorpay-signature"];
+    const signature = String(req.headers["x-razorpay-signature"] || "").trim();
     const creds = await getRazorpayCredentials();
+    if (!creds.webhookSecret) {
+      return res.status(503).send("Webhook secret not configured");
+    }
     const expected = crypto
       .createHmac("sha256", creds.webhookSecret)
       .update(req.body)
       .digest("hex");
-    if (!creds.webhookSecret || signature !== expected) return res.status(400).send("Invalid webhook signature");
+    if (!safeHexEquals(expected, signature)) {
+      return res.status(400).send("Invalid webhook signature");
+    }
 
     const event = JSON.parse(req.body.toString("utf8"));
     if (event.event === "payment.captured") {

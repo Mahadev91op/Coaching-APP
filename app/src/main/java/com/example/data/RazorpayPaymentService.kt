@@ -2,15 +2,25 @@ package com.example.data
 
 import android.app.Activity
 import com.example.BuildConfig
+import com.example.config.WhiteLabelConfig
 import com.razorpay.Checkout
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+
+enum class PaymentServerStatus {
+    CHECKING,
+    READY,
+    OFFLINE,
+}
 
 data class CreatedRazorpayOrder(
     val razorpayOrderId: String,
@@ -33,25 +43,43 @@ data class VerifiedUnlockResult(
 /**
  * Client-side Razorpay Standard Checkout bridge.
  * - Never embeds RAZORPAY_KEY_SECRET in the Android APK.
- * - Only uses public RAZORPAY_KEY_ID and PAYMENT_BACKEND_URL (configured in AI Studio Secrets or Firestore payment_config/main).
- * - Server verifies HMAC-SHA256 signature and atomically approves order + writes enrollment.
+ * - Ignores *_NOT_SET placeholders from .env.example so Firestore & default public backend URL work cleanly.
+ * - Precedence: AI Studio Secrets (BuildConfig) -> Firestore payment_config/main -> WhiteLabelConfig public URL.
+ * - Includes Render free-tier cold-start /health warm-up and single transient retry.
  */
 class RazorpayPaymentService {
 
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .writeTimeout(25, TimeUnit.SECONDS)
+        .connectTimeout(35, TimeUnit.SECONDS)
+        .readTimeout(55, TimeUnit.SECONDS)
+        .writeTimeout(35, TimeUnit.SECONDS)
+        .build()
+
+    private val warmUpClient = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
         .build()
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
-    fun resolveKeyId(paymentConfig: PaymentConfig): String =
-        BuildConfig.RAZORPAY_KEY_ID.trim().ifBlank { paymentConfig.razorpayKeyId.trim() }
+    private fun cleanValue(raw: String): String {
+        val trimmed = raw.trim()
+        return if (trimmed.isBlank() || trimmed.endsWith("_NOT_SET", ignoreCase = true)) "" else trimmed
+    }
+
+    fun resolveKeyId(paymentConfig: PaymentConfig): String {
+        val buildKey = cleanValue(BuildConfig.RAZORPAY_KEY_ID)
+        if (buildKey.startsWith("rzp_")) return buildKey
+        val remoteKey = cleanValue(paymentConfig.razorpayKeyId)
+        return if (remoteKey.startsWith("rzp_")) remoteKey else ""
+    }
 
     fun resolveBackendUrl(paymentConfig: PaymentConfig): String {
-        val raw = BuildConfig.PAYMENT_BACKEND_URL.trim().ifBlank { paymentConfig.backendBaseUrl.trim() }
-        return raw.trimEnd('/')
+        val buildUrl = cleanValue(BuildConfig.PAYMENT_BACKEND_URL).trimEnd('/')
+        if (buildUrl.startsWith("https://")) return buildUrl
+        val remoteUrl = cleanValue(paymentConfig.backendBaseUrl).trimEnd('/')
+        if (remoteUrl.startsWith("https://")) return remoteUrl
+        return WhiteLabelConfig.DEFAULT_PAYMENT_BACKEND_URL.trimEnd('/')
     }
 
     fun isConfigured(paymentConfig: PaymentConfig): Boolean {
@@ -61,6 +89,46 @@ class RazorpayPaymentService {
         return key.startsWith("rzp_") && url.startsWith("https://")
     }
 
+    suspend fun checkServerHealth(backendBaseUrl: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanBase = backendBaseUrl.trimEnd('/')
+            if (!cleanBase.startsWith("https://")) return@runCatching false
+            val request = Request.Builder()
+                .url("$cleanBase/health")
+                .get()
+                .build()
+            warmUpClient.newCall(request).execute().use { response ->
+                response.isSuccessful
+            }
+        }
+    }
+
+    private suspend fun executeWithWarmupRetry(
+        request: Request,
+        onWakingServer: (() -> Unit)? = null,
+    ): Response {
+        var lastError: IOException? = null
+        repeat(2) { attempt ->
+            try {
+                val response = httpClient.newCall(request).execute()
+                if (attempt == 0 && (response.code == 502 || response.code == 503 || response.code == 504)) {
+                    response.close()
+                    onWakingServer?.invoke()
+                    delay(1500L)
+                    return@repeat
+                }
+                return response
+            } catch (io: IOException) {
+                lastError = io
+                if (attempt == 0) {
+                    onWakingServer?.invoke()
+                    delay(1500L)
+                }
+            }
+        }
+        throw lastError ?: IOException("Payment server is temporarily unavailable.")
+    }
+
     suspend fun createServerOrder(
         backendBaseUrl: String,
         firebaseIdToken: String,
@@ -68,6 +136,7 @@ class RazorpayPaymentService {
         itemType: String,
         couponCode: String?,
         orderCode: String,
+        onWakingServer: (() -> Unit)? = null,
     ): Result<CreatedRazorpayOrder> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanBase = backendBaseUrl.trimEnd('/')
@@ -83,7 +152,7 @@ class RazorpayPaymentService {
                 .post(bodyJson.toString().toRequestBody(jsonMedia))
                 .build()
 
-            httpClient.newCall(request).execute().use { response ->
+            executeWithWarmupRetry(request, onWakingServer).use { response ->
                 val raw = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     val msg = runCatching { JSONObject(raw).optString("error") }.getOrNull()
@@ -110,6 +179,7 @@ class RazorpayPaymentService {
         backendBaseUrl: String,
         firebaseIdToken: String,
         pending: PendingRazorpayPayment,
+        onWakingServer: (() -> Unit)? = null,
     ): Result<VerifiedUnlockResult> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanBase = backendBaseUrl.trimEnd('/')
@@ -128,7 +198,7 @@ class RazorpayPaymentService {
                 .post(bodyJson.toString().toRequestBody(jsonMedia))
                 .build()
 
-            httpClient.newCall(request).execute().use { response ->
+            executeWithWarmupRetry(request, onWakingServer).use { response ->
                 val raw = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     val msg = runCatching { JSONObject(raw).optString("error") }.getOrNull()
