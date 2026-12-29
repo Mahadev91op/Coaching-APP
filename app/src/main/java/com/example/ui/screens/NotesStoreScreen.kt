@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.example.config.WhiteLabelConfig
 import com.example.data.StandaloneNote
 import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.NotesStoreSkeletonList
 import com.example.ui.components.StylishHamburgerButton
 import com.example.ui.components.pressScaleModifier
 import com.example.ui.theme.ApexTheme
@@ -80,6 +81,7 @@ fun NotesStoreScreen(
     searchQuery: String,
     bookmarkedIds: Set<String>,
     ownedNoteIds: Set<String>,
+    isLoading: Boolean = false,
     demoBuyingNoteId: String? = null,
     hasUnreadAnnouncements: Boolean = true,
     onOpenMenu: () -> Unit,
@@ -379,7 +381,11 @@ fun NotesStoreScreen(
                 }
             }
 
-            if (filteredNotes.isEmpty()) {
+            if (isLoading) {
+                item(key = "notes_skeleton", contentType = "skeleton") {
+                    NotesStoreSkeletonList()
+                }
+            } else if (filteredNotes.isEmpty()) {
                 item(key = "notes_empty_state", contentType = "empty_state") {
                     EmptyStateCard(
                         icon = Icons.Outlined.AutoStories,
@@ -749,7 +755,7 @@ private fun AstryxNoteCard(
                         }
                         Text(
                             text = when {
-                                isOwned -> "Open Note"
+                                isOwned -> "Read Note"
                                 note.isFree -> "Read & Save"
                                 else -> "Buy Now"
                             },

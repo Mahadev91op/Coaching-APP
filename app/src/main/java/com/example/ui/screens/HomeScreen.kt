@@ -36,11 +36,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +55,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,24 +84,21 @@ import com.example.R
 import com.example.config.WhiteLabelConfig
 import com.example.data.BatchItem
 import com.example.data.Enrollment
+import com.example.data.IstStreakCalculator
 import com.example.data.LegalTopic
+import com.example.data.LiveSessionNode
+import com.example.data.PlaybackResumeEntry
+import com.example.data.formatLectureDuration
 import com.example.ui.components.AsyncDrawableImage
 import com.example.ui.components.ExploreTileIllustration
+import com.example.ui.components.HomeBatchRowSkeleton
 import com.example.ui.components.StylishHamburgerButton
 import com.example.ui.components.SubjectFolderIllustration
 import com.example.ui.components.batchBannerDrawable
 import com.example.ui.components.pressScaleModifier
 import com.example.ui.theme.ApexTheme
-import java.util.Calendar
 
-private fun timeAwareGreeting(): String {
-    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    return when {
-        hour < 12 -> "Good morning"
-        hour < 17 -> "Good afternoon"
-        else -> "Good evening"
-    }
-}
+private fun timeAwareGreeting(): String = IstStreakCalculator.greetingForIst()
 
 private data class HomeHeroSlide(
     val id: String,
@@ -112,19 +115,32 @@ private data class HomeHeroSlide(
 fun HomeScreen(
     displayName: String,
     streakDays: Long,
+    lastActiveDateIst: String? = null,
     selectedGoalLabel: String,
     batches: List<BatchItem>,
     enrollments: List<Enrollment>,
-    hasUnreadAnnouncements: Boolean = true,
+    savedCount: Int = 0,
+    enrolledBatchIds: Set<String> = emptySet(),
+    bookmarkedIds: Set<String> = emptySet(),
+    isBatchesLoading: Boolean = false,
+    hasUnreadAnnouncements: Boolean = false,
+    featuredLiveSession: Pair<BatchItem, LiveSessionNode>? = null,
+    continueWatchingEntry: PlaybackResumeEntry? = null,
     onOpenMenu: () -> Unit,
     onOpenAnnouncements: () -> Unit,
     onChangeGoal: () -> Unit,
     onExploreBatches: () -> Unit,
     onExploreNotes: () -> Unit,
     onOpenClasses: () -> Unit,
+    onOpenSaved: () -> Unit = onOpenClasses,
     onOpenBatchDetail: (BatchItem) -> Unit,
+    onEnterClassroom: (BatchItem) -> Unit = onOpenBatchDetail,
+    onJoinLiveSession: (BatchItem, LiveSessionNode) -> Unit = { _, _ -> },
+    onResumeLecture: (PlaybackResumeEntry) -> Unit = {},
+    onToggleBatchBookmark: (BatchItem) -> Unit = {},
     onOpenLegal: (LegalTopic) -> Unit,
 ) {
+    var showStreakDialog by remember { mutableStateOf(false) }
     val firstName = remember(displayName) {
         displayName.trim().substringBefore(" ").ifBlank { "Student" }
     }
@@ -203,6 +219,7 @@ fun HomeScreen(
             firstName = firstName,
             streakDays = streakDays,
             hasUnreadAnnouncements = hasUnreadAnnouncements,
+            onStreakClick = { showStreakDialog = true },
             onOpenMenu = onOpenMenu,
             onOpenAnnouncements = onOpenAnnouncements,
         )
@@ -243,6 +260,28 @@ fun HomeScreen(
                     HomeGoalSwitcherPill(
                         selectedGoalLabel = selectedGoalLabel,
                         onChangeGoal = onChangeGoal,
+                    )
+                }
+            }
+
+            // Live Class Banner (when an enrolled batch has a LIVE or upcoming session)
+            if (featuredLiveSession != null) {
+                item(key = "home_live_banner", contentType = "live_banner") {
+                    HomeLiveSessionCard(
+                        batch = featuredLiveSession.first,
+                        session = featuredLiveSession.second,
+                        onJoinClick = { onJoinLiveSession(featuredLiveSession.first, featuredLiveSession.second) },
+                        onOpenBatchClick = { onEnterClassroom(featuredLiveSession.first) },
+                    )
+                }
+            }
+
+            // Continue Watching Card (local DataStore resume — zero Firestore reads)
+            if (continueWatchingEntry != null) {
+                item(key = "home_continue_watching", contentType = "continue_watching") {
+                    HomeContinueWatchingCard(
+                        entry = continueWatchingEntry,
+                        onClick = { onResumeLecture(continueWatchingEntry) },
                     )
                 }
             }
@@ -380,8 +419,29 @@ fun HomeScreen(
                 )
             }
 
-            // Top Goal-Matched Batches Horizontal Strip (single source of truth -> opens BatchDetail)
-            if (topBatches.isNotEmpty()) {
+            // Saved Batches & Notes Quick Shortcut (front and center per user preference)
+            item(key = "home_saved_shortcut", contentType = "saved_shortcut") {
+                HomeSavedShortcutCard(
+                    savedCount = savedCount,
+                    onOpenSaved = onOpenSaved,
+                )
+            }
+
+            // Top Goal-Matched Batches Horizontal Strip (single source of truth -> opens BatchDetail/Classroom)
+            if (isBatchesLoading && batches.isEmpty()) {
+                item(key = "home_top_batches_skeleton", contentType = "top_batches_skeleton") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "Top Batches for You",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                        HomeBatchRowSkeleton()
+                    }
+                }
+            } else if (topBatches.isNotEmpty()) {
                 item(key = "home_top_batches", contentType = "top_batches") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
@@ -428,9 +488,16 @@ fun HomeScreen(
                                 key = { it.id },
                                 contentType = { "home_batch_card" },
                             ) { batch ->
+                                val isEnrolled = batch.id in enrolledBatchIds
+                                val isBookmarked = batch.id in bookmarkedIds
                                 HomeTopBatchCard(
                                     batch = batch,
-                                    onClick = { onOpenBatchDetail(batch) },
+                                    isEnrolled = isEnrolled,
+                                    isBookmarked = isBookmarked,
+                                    onToggleBookmark = { onToggleBatchBookmark(batch) },
+                                    onClick = {
+                                        if (isEnrolled) onEnterClassroom(batch) else onOpenBatchDetail(batch)
+                                    },
                                 )
                             }
                         }
@@ -473,6 +540,73 @@ fun HomeScreen(
             }
         }
     }
+
+    if (showStreakDialog) {
+        val safeDays = streakDays.coerceAtLeast(1L)
+        AlertDialog(
+            onDismissRequest = { showStreakDialog = false },
+            containerColor = ApexTheme.colors.cardSurface,
+            icon = {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(ApexTheme.colors.amber.background),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = ApexTheme.colors.amber.foreground,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            },
+            title = {
+                Text(
+                    text = IstStreakCalculator.formatCompactStreakBadge(safeDays) + " Study Streak",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Your streak updates automatically every calendar day according to Indian Standard Time (Asia/Kolkata, 12:00 AM IST reset) and is synced safely to your account.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ApexTheme.colors.slateText,
+                    )
+                    Surface(
+                        color = ApexTheme.colors.tint,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "Last checked in: ${IstStreakCalculator.formatReadableIstDate(lastActiveDateIst.orEmpty())}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Today (IST): ${IstStreakCalculator.formatReadableIstDate(IstStreakCalculator.todayIstDateString())}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ApexTheme.colors.mutedText,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showStreakDialog = false }) {
+                    Text("Got it", fontWeight = FontWeight.ExtraBold)
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -481,6 +615,7 @@ private fun HomeTopBar(
     firstName: String,
     streakDays: Long,
     hasUnreadAnnouncements: Boolean,
+    onStreakClick: () -> Unit,
     onOpenMenu: () -> Unit,
     onOpenAnnouncements: () -> Unit,
 ) {
@@ -519,28 +654,34 @@ private fun HomeTopBar(
                     )
                 }
 
-                // Compact Streak Badge
+                // Scalable IST Streak Badge (handles 1, 12, 365, 1200+ cleanly without clipping)
                 Surface(
                     color = ApexTheme.colors.amber.background,
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, ApexTheme.colors.border),
+                    border = BorderStroke(1.dp, ApexTheme.colors.borderStrong),
+                    onClick = onStreakClick,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("home_streak_pill"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.LocalFireDepartment,
-                            contentDescription = "Study streak",
+                            contentDescription = "IST Study streak",
                             tint = ApexTheme.colors.amber.foreground,
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = "${streakDays.coerceAtLeast(1L)}d",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = ApexTheme.colors.amber.foreground,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -958,8 +1099,80 @@ private fun ContinueLearningCard(
 }
 
 @Composable
+private fun HomeSavedShortcutCard(
+    savedCount: Int,
+    onOpenSaved: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        color = ApexTheme.colors.cardSurface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, ApexTheme.colors.borderStrong),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .pressScaleModifier(interaction, pressedScale = 0.985f)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onOpenSaved,
+            )
+            .testTag("home_saved_shortcut_card"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ApexTheme.colors.primarySoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (savedCount > 0) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                    contentDescription = "Saved items",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Saved Batches & Notes",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+                Text(
+                    text = if (savedCount > 0) "$savedCount saved in Classroom • Tap to view"
+                    else "Bookmark your favorite batches & notes",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ApexTheme.colors.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Open Saved",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun HomeTopBatchCard(
     batch: BatchItem,
+    isEnrolled: Boolean = false,
+    isBookmarked: Boolean = false,
+    onToggleBookmark: () -> Unit = {},
     onClick: () -> Unit,
 ) {
     val fallbackBanner = remember(batch.bannerKey, batch.board, batch.classTag) {
@@ -1022,13 +1235,64 @@ private fun HomeTopBatchCard(
                     )
                 }
 
-                // Discount pill top-right
-                if (batch.discountPercent > 0) {
+                // Bookmark icon top-right (full 48.dp touch target)
+                IconButton(
+                    onClick = onToggleBookmark,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .testTag("home_batch_bookmark_${batch.id}"),
+                ) {
+                    Surface(
+                        color = ApexTheme.colors.cardSurface.copy(alpha = 0.94f),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, ApexTheme.colors.borderStrong),
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                                contentDescription = if (isBookmarked) "Remove bookmark" else "Save batch",
+                                tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+
+                // Enrolled OR Discount pill bottom-left
+                if (isEnrolled) {
                     Surface(
                         color = ApexTheme.colors.success,
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = ApexTheme.colors.cardSurface,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                text = "ENROLLED",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = ApexTheme.colors.cardSurface,
+                            )
+                        }
+                    }
+                } else if (batch.discountPercent > 0) {
+                    Surface(
+                        color = ApexTheme.colors.success,
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
                             .padding(8.dp),
                     ) {
                         Text(
@@ -1120,4 +1384,192 @@ private fun FooterLegalLink(
             .clickable { onOpenLegal(topic) }
             .padding(horizontal = 4.dp, vertical = 8.dp),
     )
+}
+
+@Composable
+private fun HomeLiveSessionCard(
+    batch: BatchItem,
+    session: LiveSessionNode,
+    onJoinClick: () -> Unit,
+    onOpenBatchClick: () -> Unit,
+) {
+    val istLabel = remember(session.scheduledStartMillis) {
+        if (session.scheduledStartMillis > 0L) {
+            IstStreakCalculator.formatReadableIstDateTime(session.scheduledStartMillis)
+        } else "Scheduled IST"
+    }
+    Surface(
+        color = ApexTheme.colors.cardSurface,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (session.isLiveNow) ApexTheme.colors.danger else ApexTheme.colors.amber.foreground.copy(alpha = 0.5f),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { if (session.isLiveNow) onJoinClick() else onOpenBatchClick() }
+            .testTag("home_live_session_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Surface(
+                    color = if (session.isLiveNow) ApexTheme.colors.dangerSoft else ApexTheme.colors.amber.background,
+                    shape = CircleShape,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.LiveTv,
+                            contentDescription = null,
+                            tint = if (session.isLiveNow) ApexTheme.colors.danger else ApexTheme.colors.amber.foreground,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = if (session.isLiveNow) "LIVE NOW" else "UPCOMING LIVE",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (session.isLiveNow) ApexTheme.colors.danger else ApexTheme.colors.amber.foreground,
+                        )
+                    }
+                }
+                Text(
+                    text = "${session.subjectName} • ${batch.classTag.ifBlank { batch.board }}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = ApexTheme.colors.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = session.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "${session.teacherName} • $istLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ApexTheme.colors.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                Button(
+                    onClick = { if (session.isLiveNow) onJoinClick() else onOpenBatchClick() },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (session.isLiveNow) ApexTheme.colors.danger else MaterialTheme.colorScheme.onBackground,
+                        contentColor = ApexTheme.colors.cardSurface,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .height(40.dp)
+                        .minimumInteractiveComponentSize()
+                        .testTag("home_live_join_button"),
+                ) {
+                    Text(
+                        text = if (session.isLiveNow) "Join Live" else "View",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeContinueWatchingCard(
+    entry: PlaybackResumeEntry,
+    onClick: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.onBackground,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .testTag("home_continue_watching_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = CircleShape,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = "Resume lecture",
+                            tint = ApexTheme.colors.cardSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "CONTINUE WATCHING • ${entry.subjectName.uppercase()}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.5.sp,
+                        color = ApexTheme.colors.cardSurface.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = entry.lectureTitle.ifBlank { "Resume last lecture" },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ApexTheme.colors.cardSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = formatLectureDuration(entry.positionSeconds),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = ApexTheme.colors.cardSurface,
+                )
+            }
+            LinearProgressIndicator(
+                progress = { entry.progressFraction.coerceIn(0.05f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(CircleShape),
+                color = ApexTheme.colors.success,
+                trackColor = ApexTheme.colors.cardSurface.copy(alpha = 0.24f),
+                strokeCap = StrokeCap.Round,
+            )
+        }
+    }
 }

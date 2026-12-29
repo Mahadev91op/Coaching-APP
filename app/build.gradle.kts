@@ -127,8 +127,8 @@ dependencies {
   implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
-  // implementation(libs.zxing.core)
-  implementation(libs.razorpay.checkout)
+  implementation(libs.zxing.core)
+  implementation(libs.razorpay.checkout) // Kept intact; paused via WhiteLabelConfig.ENABLE_RAZORPAY = false
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)

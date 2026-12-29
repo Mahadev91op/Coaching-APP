@@ -13,10 +13,16 @@ object WhiteLabelConfig {
     const val REFERRAL_DISCOUNT_PERCENT = 50
     const val PROMO_COUPON_CODE = ""
 
-    // Payment config: 100% Razorpay Standard Checkout (public Key ID in Secrets panel; secret stays strictly on backend)
+    // Manual UPI payment config (used while ENABLE_RAZORPAY = false)
+    const val UPI_ID = "devsamacademy@upi"
+    const val UPI_PAYEE_NAME = "DevSam Academy"
+
+    // Razorpay is temporarily paused (all Razorpay files & backend are kept intact for later re-enabling)
+    const val ENABLE_RAZORPAY = false
     const val DEFAULT_PAYMENT_BACKEND_URL = "https://coaching-app-3bc1.onrender.com"
-    // Set to true only for local offline testing without Razorpay; false hides Demo Enroll/Buy buttons
-    const val ENABLE_DEMO_ENROLL = false
+
+    // Temporary instant Demo Pay / Demo Enroll / Demo Buy buttons (set false before production launch)
+    const val ENABLE_DEMO_ENROLL = true
 
     // Support & legal contact metadata
     const val SUPPORT_EMAIL = "support@devsamacademy.in"

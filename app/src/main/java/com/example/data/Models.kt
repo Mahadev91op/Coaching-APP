@@ -131,6 +131,7 @@ data class UserProfile(
     val selectedGoalLabel: String? = null,
     val notificationConsent: Boolean = false,
     val streakDays: Long = 1L,
+    val lastActiveDateIst: String? = null,
     val referralCode: String = "",
     val referredByCode: String? = null,
     val referralDiscountAvailable: Boolean = true,
@@ -161,8 +162,15 @@ data class NoteBookmark(
     val noteId: String = "",
     val title: String = "",
     val subject: String = "",
+    val itemType: String = "NOTE",
+    val subtitle: String = "",
+    val bannerUrl: String = "",
+    val bannerKey: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
-)
+) {
+    val isBatch: Boolean get() = itemType.equals("BATCH", ignoreCase = true)
+    val itemId: String get() = noteId.ifBlank { id }
+}
 
 @Keep
 @IgnoreExtraProperties

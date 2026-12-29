@@ -350,3 +350,201 @@ test("Batches catalog, chapters, announcements, coupons, and payment_config/main
     })
   );
 });
+
+test("Normalized Classroom subcollections are read-only for signed-in users and denied to unauth", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const baseBatch = "jeet_bihar_12_arts";
+
+  // Unauthenticated denied
+  await assertFails(
+    unauthDb.collection("batches").doc(baseBatch).collection("subjects").get()
+  );
+  await assertFails(
+    unauthDb
+      .collection("batches")
+      .doc(baseBatch)
+      .collection("subjects")
+      .doc("sub_history")
+      .collection("chapters")
+      .get()
+  );
+  await assertFails(
+    unauthDb
+      .collection("batches")
+      .doc(baseBatch)
+      .collection("subjects")
+      .doc("sub_history")
+      .collection("chapters")
+      .doc("ch_h1")
+      .collection("lectures")
+      .get()
+  );
+  await assertFails(
+    unauthDb.collection("batches").doc(baseBatch).collection("live_sessions").get()
+  );
+
+  // Signed-in read allowed
+  await assertSucceeds(
+    aliceDb.collection("batches").doc(baseBatch).collection("subjects").get()
+  );
+  await assertSucceeds(
+    aliceDb
+      .collection("batches")
+      .doc(baseBatch)
+      .collection("subjects")
+      .doc("sub_history")
+      .collection("chapters")
+      .get()
+  );
+  await assertSucceeds(
+    aliceDb
+      .collection("batches")
+      .doc(baseBatch)
+      .collection("subjects")
+      .doc("sub_history")
+      .collection("chapters")
+      .doc("ch_h1")
+      .collection("lectures")
+      .get()
+  );
+  await assertSucceeds(
+    aliceDb.collection("batches").doc(baseBatch).collection("live_sessions").get()
+  );
+
+  // Client writes strictly denied across every Classroom subcollection
+  await assertFails(
+    aliceDb
+      .collection("batches")
+      .doc(baseBatch)
+      .collection("subjects")
+      .doc("sub_fake")
+      .set({ title: "Tampered" })
+  );
+  await assertFails(
+    aliceDb
+      .collection("batches")
+      .doc(baseBatch)
+      .collection("subjects")
+      .doc("sub_history")
+      .collection("chapters")
+      .doc("ch_fake")
+      .set({ title: "Tampered" })
+  );
+  await assertFails(
+    aliceDb
+      .collection("batches")
+      .doc(baseBatch)
+      .collection("subjects")
+      .doc("sub_history")
+      .collection("chapters")
+      .doc("ch_h1")
+      .collection("lectures")
+      .doc("lec_fake")
+      .set({ title: "Tampered" })
+  );
+  await assertFails(
+    aliceDb
+      .collection("batches")
+      .doc(baseBatch)
+      .collection("live_sessions")
+      .doc("live_fake")
+      .set({ title: "Tampered" })
+  );
+});
+
+test("Enrollment 500-lesson cap, IST streak format, and BATCH bookmark validation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = new Date(Date.now() - 1000);
+
+  // Valid user profile with IST streak date
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Ravi Kumar",
+      email: "ravi@example.com",
+      selectedCategory: "Class 12",
+      streakDays: 12,
+      lastActiveDateIst: "2026-12-28",
+      referralCode: "DSARAVI1",
+      referralDiscountAvailable: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Malformed IST streak date rejected
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      lastActiveDateIst: "28-12-2026",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // 500 completed lesson IDs allowed, 501 rejected
+  const fiveHundred = Array.from({ length: 500 }, (_, i) => `lec_${i}`);
+  await assertSucceeds(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("enrollments")
+      .doc("jeet_bihar_12_arts")
+      .set({
+        itemId: "jeet_bihar_12_arts",
+        itemType: "COURSE",
+        title: "Jeet Crash Course Class 12",
+        completedLessonIds: fiveHundred,
+        completedDppIds: [],
+        lastLessonId: "lec_499",
+        progressPercent: 100,
+        enrolledAt: now,
+        updatedAt: now,
+      })
+  );
+
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("enrollments")
+      .doc("jeet_bihar_12_arts")
+      .update({
+        completedLessonIds: [...fiveHundred, "lec_500"],
+        updatedAt: new Date(Date.now() - 500),
+      })
+  );
+
+  // Valid BATCH bookmark allowed, invalid itemType rejected
+  await assertSucceeds(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("bookmarks")
+      .doc("jeet_bihar_12_arts")
+      .set({
+        noteId: "jeet_bihar_12_arts",
+        title: "Jeet Crash Course Class 12",
+        subject: "Arts",
+        itemType: "BATCH",
+        subtitle: "Bihar Board 2027",
+        bannerKey: "arts_boards",
+        createdAt: now,
+      })
+  );
+
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("bookmarks")
+      .doc("bad_bookmark")
+      .set({
+        noteId: "bad_bookmark",
+        title: "Invalid",
+        subject: "Arts",
+        itemType: "VIDEO",
+        createdAt: now,
+      })
+  );
+});
+

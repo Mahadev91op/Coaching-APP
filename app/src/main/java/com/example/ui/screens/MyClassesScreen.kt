@@ -28,11 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Image
@@ -66,9 +69,11 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.BatchItem
 import com.example.data.Enrollment
+import com.example.data.NoteBookmark
 import com.example.data.OrderRecord
 import com.example.data.StandaloneNote
 import com.example.ui.components.AsyncDrawableImage
+import com.example.ui.components.ClassroomSkeletonList
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.StylishHamburgerButton
 import com.example.ui.components.batchBannerDrawable
@@ -78,8 +83,8 @@ import com.example.ui.theme.ApexTheme
 
 /**
  * Meta Astryx My Classroom Hub.
- * - Strictly purchase-gated: empty states until the user enrolls in a Batch or buys a Note.
- * - 3 clean sub-tabs: Batches | Notes (owned only!) | Orders (with live status badges).
+ * - Strictly purchase-gated for Batches & Notes tabs; dedicated Saved tab surfaces saved Batches + Notes.
+ * - 4 clean sub-tabs: Batches | Notes | Orders | Saved.
  * - Tapping a joined Batch enters the dedicated unlocked BatchClassroomScreen.
  * - Tapping an owned Note opens NoteReaderScreen (read, zoom, save/download, screenshots allowed).
  */
@@ -89,6 +94,9 @@ fun MyClassesScreen(
     notes: List<StandaloneNote>,
     enrollments: List<Enrollment>,
     orders: List<OrderRecord>,
+    bookmarks: List<NoteBookmark> = emptyList(),
+    isLoading: Boolean = false,
+    initialTabIndex: Int = 0,
     hasUnreadAnnouncements: Boolean = true,
     onOpenMenu: () -> Unit,
     onOpenAnnouncements: () -> Unit,
@@ -96,8 +104,11 @@ fun MyClassesScreen(
     onBrowseNotes: () -> Unit,
     onEnterBatchClassroom: (BatchItem) -> Unit,
     onOpenOwnedNote: (StandaloneNote) -> Unit,
+    onOpenBatchDetail: (BatchItem) -> Unit = onEnterBatchClassroom,
+    onOpenNoteBuy: (StandaloneNote) -> Unit = onOpenOwnedNote,
+    onRemoveBookmark: (String) -> Unit = {},
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTabIndex) { mutableIntStateOf(initialTabIndex.coerceIn(0, 3)) }
 
     val approvedBatchIds = remember(orders) {
         orders.filter { it.itemType == "COURSE" && it.status == "APPROVED" }.map { it.itemId }.toSet()
@@ -158,7 +169,7 @@ fun MyClassesScreen(
                             maxLines = 1,
                         )
                         Text(
-                            text = "${joinedBatches.size} joined • ${ownedNotes.size} notes owned",
+                            text = "${joinedBatches.size} joined • ${ownedNotes.size} notes • ${bookmarks.size} saved",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = ApexTheme.colors.mutedText,
@@ -197,33 +208,40 @@ fun MyClassesScreen(
                     }
                 }
 
-                // 2. Crisp 3-Tab Pill Bar (Batches | Notes | Orders)
+                // 2. Crisp 4-Tab Pill Bar (Batches | Notes | Orders | Saved)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     ClassroomTabPill(
-                        label = "Batches (${joinedBatches.size})",
+                        label = "Batches ${joinedBatches.size}",
                         selected = selectedTab == 0,
                         modifier = Modifier.weight(1f),
                         testTag = "classes_segment_0",
                         onClick = { selectedTab = 0 },
                     )
                     ClassroomTabPill(
-                        label = "Notes (${ownedNotes.size})",
+                        label = "Notes ${ownedNotes.size}",
                         selected = selectedTab == 1,
                         modifier = Modifier.weight(1f),
                         testTag = "classes_segment_1",
                         onClick = { selectedTab = 1 },
                     )
                     ClassroomTabPill(
-                        label = "Orders (${sortedOrders.size})",
+                        label = "Orders ${sortedOrders.size}",
                         selected = selectedTab == 2,
                         modifier = Modifier.weight(1f),
                         testTag = "classes_segment_2",
                         onClick = { selectedTab = 2 },
+                    )
+                    ClassroomTabPill(
+                        label = "Saved ${bookmarks.size}",
+                        selected = selectedTab == 3,
+                        modifier = Modifier.weight(1f),
+                        testTag = "classes_segment_3",
+                        onClick = { selectedTab = 3 },
                     )
                 }
 
@@ -231,26 +249,44 @@ fun MyClassesScreen(
             }
         }
 
-        // 3. Smooth Tab Content
-        AnimatedContent(
-            targetState = selectedTab,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "my_classroom_tabs",
-            modifier = Modifier.fillMaxSize(),
-        ) { tab ->
-            when (tab) {
-                0 -> JoinedBatchesTab(
-                    batches = joinedBatches,
-                    enrollmentById = enrollmentById,
-                    onBrowseBatches = onBrowseBatches,
-                    onEnterClassroom = onEnterBatchClassroom,
-                )
-                1 -> OwnedNotesTab(
-                    notes = ownedNotes,
-                    onBrowseNotes = onBrowseNotes,
-                    onOpenNote = onOpenOwnedNote,
-                )
-                else -> ClassroomOrdersTab(orders = sortedOrders)
+        // 3. Smooth Tab Content with Shimmer Skeleton on Slow Networks
+        if (isLoading && batches.isEmpty() && enrollments.isEmpty() && orders.isEmpty()) {
+            ClassroomSkeletonList()
+        } else {
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "my_classroom_tabs",
+                modifier = Modifier.fillMaxSize(),
+            ) { tab ->
+                when (tab) {
+                    0 -> JoinedBatchesTab(
+                        batches = joinedBatches,
+                        enrollmentById = enrollmentById,
+                        onBrowseBatches = onBrowseBatches,
+                        onEnterClassroom = onEnterBatchClassroom,
+                    )
+                    1 -> OwnedNotesTab(
+                        notes = ownedNotes,
+                        onBrowseNotes = onBrowseNotes,
+                        onOpenNote = onOpenOwnedNote,
+                    )
+                    2 -> ClassroomOrdersTab(orders = sortedOrders)
+                    else -> SavedItemsTab(
+                        bookmarks = bookmarks,
+                        batches = batches,
+                        notes = notes,
+                        ownedBatchIds = enrolledBatchIds + approvedBatchIds,
+                        ownedNoteIds = ownedNoteIds,
+                        onBrowseBatches = onBrowseBatches,
+                        onBrowseNotes = onBrowseNotes,
+                        onEnterClassroom = onEnterBatchClassroom,
+                        onOpenBatchDetail = onOpenBatchDetail,
+                        onOpenOwnedNote = onOpenOwnedNote,
+                        onOpenNoteBuy = onOpenNoteBuy,
+                        onRemoveBookmark = onRemoveBookmark,
+                    )
+                }
             }
         }
     }
@@ -739,6 +775,242 @@ private fun ClassroomOrdersTab(orders: List<OrderRecord>) {
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedItemsTab(
+    bookmarks: List<NoteBookmark>,
+    batches: List<BatchItem>,
+    notes: List<StandaloneNote>,
+    ownedBatchIds: Set<String>,
+    ownedNoteIds: Set<String>,
+    onBrowseBatches: () -> Unit,
+    onBrowseNotes: () -> Unit,
+    onEnterClassroom: (BatchItem) -> Unit,
+    onOpenBatchDetail: (BatchItem) -> Unit,
+    onOpenOwnedNote: (StandaloneNote) -> Unit,
+    onOpenNoteBuy: (StandaloneNote) -> Unit,
+    onRemoveBookmark: (String) -> Unit,
+) {
+    if (bookmarks.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 24.dp),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            EmptyStateCard(
+                icon = Icons.Outlined.BookmarkBorder,
+                title = "Nothing saved yet",
+                description = "Tap the bookmark icon on any Batch or Note to keep your favorites ready right here.",
+                actionLabel = "Explore Batches",
+                onActionClick = onBrowseBatches,
+            )
+        }
+        return
+    }
+
+    val batchById = remember(batches) { batches.associateBy { it.id } }
+    val noteById = remember(notes) { notes.associateBy { it.id } }
+    val savedBatchBookmarks = remember(bookmarks) { bookmarks.filter { it.isBatch } }
+    val savedNoteBookmarks = remember(bookmarks) { bookmarks.filterNot { it.isBatch } }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("classroom_saved_list"),
+        contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (savedBatchBookmarks.isNotEmpty()) {
+            item(key = "saved_batches_header") {
+                Text(
+                    text = "Saved Batches (${savedBatchBookmarks.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            items(savedBatchBookmarks, key = { "sb_${it.itemId}" }) { bm ->
+                val batch = batchById[bm.itemId]
+                val isOwned = bm.itemId in ownedBatchIds
+                Surface(
+                    color = ApexTheme.colors.cardSurface,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, ApexTheme.colors.borderStrong),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            if (batch != null) {
+                                if (isOwned) onEnterClassroom(batch) else onOpenBatchDetail(batch)
+                            } else {
+                                onBrowseBatches()
+                            }
+                        }
+                        .testTag("saved_batch_card_${bm.itemId}"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 72.dp, height = 52.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(ApexTheme.colors.primarySoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (batch != null) {
+                                val fallbackBanner = batchBannerDrawable(batch.bannerKey, batch.board, batch.classTag)
+                                AsyncDrawableImage(
+                                    drawableRes = fallbackBanner,
+                                    contentDescription = batch.title,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bookmark,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = batch?.title ?: bm.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = bm.subtitle.ifBlank { bm.subject },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ApexTheme.colors.mutedText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = if (isOwned) "Enrolled • Enter Classroom" else "Saved Batch • View",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isOwned) ApexTheme.colors.success else MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        IconButton(
+                            onClick = { onRemoveBookmark(bm.itemId) },
+                            modifier = Modifier.testTag("saved_remove_${bm.itemId}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = "Remove from saved",
+                                tint = ApexTheme.colors.mutedText,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (savedNoteBookmarks.isNotEmpty()) {
+            item(key = "saved_notes_header") {
+                Spacer(Modifier.height(if (savedBatchBookmarks.isNotEmpty()) 6.dp else 0.dp))
+                Text(
+                    text = "Saved Notes (${savedNoteBookmarks.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            items(savedNoteBookmarks, key = { "sn_${it.itemId}" }) { bm ->
+                val note = noteById[bm.itemId]
+                val canRead = note != null && (note.isFree || note.id in ownedNoteIds)
+                Surface(
+                    color = ApexTheme.colors.cardSurface,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, ApexTheme.colors.borderStrong),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            if (note != null) {
+                                if (canRead) onOpenOwnedNote(note) else onOpenNoteBuy(note)
+                            } else {
+                                onBrowseNotes()
+                            }
+                        }
+                        .testTag("saved_note_card_${bm.itemId}"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        val badgeBg = if (note?.isImagePack == true) ApexTheme.colors.teal.background else ApexTheme.colors.rose.background
+                        val badgeFg = if (note?.isImagePack == true) ApexTheme.colors.teal.foreground else ApexTheme.colors.rose.foreground
+                        Surface(
+                            color = badgeBg,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (note?.isImagePack == true) Icons.Rounded.Image else Icons.Outlined.PictureAsPdf,
+                                    contentDescription = null,
+                                    tint = badgeFg,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = note?.title ?: bm.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = bm.subtitle.ifBlank { bm.subject },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ApexTheme.colors.mutedText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = when {
+                                    note != null && note.id in ownedNoteIds -> "Owned • Read Note"
+                                    note != null && note.isFree -> "Free • Read Note"
+                                    else -> "Saved Note • View"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (canRead) ApexTheme.colors.success else MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        IconButton(
+                            onClick = { onRemoveBookmark(bm.itemId) },
+                            modifier = Modifier.testTag("saved_remove_${bm.itemId}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = "Remove from saved",
+                                tint = ApexTheme.colors.mutedText,
+                            )
+                        }
                     }
                 }
             }

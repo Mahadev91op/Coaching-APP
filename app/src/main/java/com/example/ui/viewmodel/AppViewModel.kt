@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppTab
+import com.example.data.BatchItem
 import com.example.data.CheckoutItem
 import com.example.data.CoachingRepository
 import com.example.data.Course
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -81,8 +83,13 @@ class AppViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedCatalog.courses)
 
+    private val _isNotesLoading = MutableStateFlow(true)
+    val isNotesLoading: StateFlow<Boolean> = _isNotesLoading.asStateFlow()
+
     val standaloneNotes: StateFlow<List<StandaloneNote>> = repository.observeStandaloneNotes()
+        .onEach { _isNotesLoading.value = false }
         .catch { error ->
+            _isNotesLoading.value = false
             val fsErr = error.unwrapFirestoreException()
             if (fsErr == null && error is CancellationException) throw error
             emit(SeedCatalog.standaloneNotes)
@@ -245,17 +252,50 @@ class AppViewModel(
         _snackbarEvents.tryEmit(message)
     }
 
+    fun refreshDailyIstStreak() {
+        viewModelScope.launch {
+            repository.recordDailyIstCheckIn()
+        }
+    }
+
     fun toggleBookmark(note: StandaloneNote) {
-        val exists = bookmarks.value.any { it.noteId == note.id }
+        val exists = bookmarks.value.any { it.itemId == note.id }
         viewModelScope.launch {
             repository.toggleBookmark(note, exists)
                 .onSuccess {
                     _snackbarEvents.tryEmit(
-                        if (exists) "Removed from bookmarks" else "Saved to your bookmarks"
+                        if (exists) "Removed from Saved" else "Saved note to Classroom"
                     )
                 }
                 .onFailure {
-                    _snackbarEvents.tryEmit("Couldn't update bookmark: ${it.localizedMessage ?: "error"}")
+                    _snackbarEvents.tryEmit("Couldn't update saved note: ${it.localizedMessage ?: "error"}")
+                }
+        }
+    }
+
+    fun toggleBatchBookmark(batch: BatchItem) {
+        val exists = bookmarks.value.any { it.itemId == batch.id }
+        viewModelScope.launch {
+            repository.toggleBatchBookmark(batch, exists)
+                .onSuccess {
+                    _snackbarEvents.tryEmit(
+                        if (exists) "Removed batch from Saved" else "Saved batch to Classroom"
+                    )
+                }
+                .onFailure {
+                    _snackbarEvents.tryEmit("Couldn't update saved batch: ${it.localizedMessage ?: "error"}")
+                }
+        }
+    }
+
+    fun removeBookmarkById(itemId: String) {
+        viewModelScope.launch {
+            repository.removeBookmarkById(itemId)
+                .onSuccess {
+                    _snackbarEvents.tryEmit("Removed from Saved")
+                }
+                .onFailure {
+                    _snackbarEvents.tryEmit("Couldn't remove saved item: ${it.localizedMessage ?: "error"}")
                 }
         }
     }

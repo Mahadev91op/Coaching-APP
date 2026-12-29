@@ -312,7 +312,7 @@ object SeedCatalog {
             mrpInr = 249L,
             priceInr = 99L,
             coverKey = "science",
-            pdfUrl = "https://devsamacademy.in/notes/electrostatics-12.pdf",
+            pdfUrl = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
             allowDownload = true,
             isEnabled = true,
             samplePages = listOf(
@@ -367,7 +367,7 @@ object SeedCatalog {
             mrpInr = 299L,
             priceInr = 129L,
             coverKey = "notes",
-            pdfUrl = "https://devsamacademy.in/notes/organic-goc.pdf",
+            pdfUrl = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
             allowDownload = true,
             isEnabled = true,
             samplePages = listOf(
@@ -411,7 +411,7 @@ object SeedCatalog {
             mrpInr = 349L,
             priceInr = 149L,
             coverKey = "notes",
-            pdfUrl = "https://devsamacademy.in/notes/calculus-handbook.pdf",
+            pdfUrl = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
             allowDownload = true,
             isEnabled = true,
             samplePages = listOf(
@@ -499,7 +499,7 @@ object SeedCatalog {
             mrpInr = 0L,
             priceInr = 0L,
             coverKey = "science",
-            pdfUrl = "https://devsamacademy.in/notes/free-physics-formulas.pdf",
+            pdfUrl = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
             allowDownload = true,
             isEnabled = true,
             samplePages = listOf(

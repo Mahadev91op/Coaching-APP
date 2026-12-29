@@ -81,12 +81,16 @@ import kotlinx.coroutines.launch
 @Composable
 fun OrderSummaryScreen(
     draft: OrderDraft,
+    isRazorpayEnabled: Boolean = false,
     isRazorpayReady: Boolean = false,
     hasKeyId: Boolean = false,
     resolvedBackendHost: String = "",
     isStartingRazorpay: Boolean = false,
     isWakingServer: Boolean = false,
     serverStatus: PaymentServerStatus = PaymentServerStatus.CHECKING,
+    isDemoEnabled: Boolean = false,
+    isDemoPaying: Boolean = false,
+    onDemoPay: () -> Unit = {},
     onRetryServerCheck: () -> Unit = {},
     onBack: () -> Unit,
     onOpenCoupons: () -> Unit,
@@ -159,9 +163,14 @@ fun OrderSummaryScreen(
                             )
                         }
                     }
+                    val canPay = if (isRazorpayEnabled) {
+                        acceptedTerms && !isStartingRazorpay && !isDemoPaying && isRazorpayReady
+                    } else {
+                        acceptedTerms && !isDemoPaying
+                    }
                     Button(
                         onClick = onProceedToBuy,
-                        enabled = acceptedTerms && !isStartingRazorpay && isRazorpayReady,
+                        enabled = canPay,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -172,7 +181,7 @@ fun OrderSummaryScreen(
                             .height(48.dp)
                             .testTag("order_summary_proceed_button"),
                     ) {
-                        if (isStartingRazorpay || isWakingServer) {
+                        if (isRazorpayEnabled && (isStartingRazorpay || isWakingServer)) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(16.dp),
                                 strokeWidth = 2.dp,
@@ -185,7 +194,11 @@ fun OrderSummaryScreen(
                             )
                         } else {
                             Text(
-                                text = if (isRazorpayReady) "PAY WITH RAZORPAY" else "SETUP REQUIRED",
+                                text = when {
+                                    !isRazorpayEnabled -> "PAY WITH UPI"
+                                    isRazorpayReady -> "PAY WITH RAZORPAY"
+                                    else -> "SETUP REQUIRED"
+                                },
                                 style = MaterialTheme.typography.labelLarge,
                             )
                         }
@@ -458,7 +471,11 @@ fun OrderSummaryScreen(
                             }
                             Text(
                                 text = draft.batch.termsSummary.ifBlank {
-                                    "Razorpay payments are server-verified and unlock instantly for your Google account."
+                                    if (isRazorpayEnabled) {
+                                        "Razorpay payments are server-verified and unlock instantly for your Google account."
+                                    } else {
+                                        "UPI orders are verified by our admin and unlocked for your Google account."
+                                    }
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = ApexTheme.colors.mutedText,
@@ -470,7 +487,7 @@ fun OrderSummaryScreen(
                 }
             }
 
-            // Razorpay Accepted Methods Strip
+            // Accepted Methods Card (Manual UPI active; Razorpay kept ready behind flag)
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -488,18 +505,18 @@ fun OrderSummaryScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "Pay Securely via Razorpay",
+                                text = if (isRazorpayEnabled) "Pay Securely via Razorpay" else "Pay via UPI (Admin Verified)",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Surface(
-                                color = ApexTheme.colors.primarySoft,
+                                color = if (isRazorpayEnabled) ApexTheme.colors.primarySoft else ApexTheme.colors.successSoft,
                                 shape = RoundedCornerShape(6.dp),
                             ) {
                                 Text(
-                                    text = "INSTANT UNLOCK",
+                                    text = if (isRazorpayEnabled) "INSTANT UNLOCK" else "₹0 FEE",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = if (isRazorpayEnabled) MaterialTheme.colorScheme.primary else ApexTheme.colors.success,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 )
                             }
@@ -508,12 +525,19 @@ fun OrderSummaryScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            PaymentMethodChip(Icons.Outlined.QrCode2, "UPI")
-                            PaymentMethodChip(Icons.Outlined.CreditCard, "Cards")
-                            PaymentMethodChip(Icons.Outlined.AccountBalance, "NetBank")
-                            PaymentMethodChip(Icons.Outlined.AccountBalanceWallet, "Wallets")
+                            if (isRazorpayEnabled) {
+                                PaymentMethodChip(Icons.Outlined.QrCode2, "UPI")
+                                PaymentMethodChip(Icons.Outlined.CreditCard, "Cards")
+                                PaymentMethodChip(Icons.Outlined.AccountBalance, "NetBank")
+                                PaymentMethodChip(Icons.Outlined.AccountBalanceWallet, "Wallets")
+                            } else {
+                                PaymentMethodChip(Icons.Outlined.QrCode2, "UPI QR")
+                                PaymentMethodChip(Icons.Outlined.AccountBalanceWallet, "PhonePe")
+                                PaymentMethodChip(Icons.Outlined.AccountBalance, "GPay")
+                                PaymentMethodChip(Icons.Outlined.CreditCard, "Paytm")
+                            }
                         }
-                        if (isRazorpayReady && serverStatus == PaymentServerStatus.CHECKING) {
+                        if (isRazorpayEnabled && isRazorpayReady && serverStatus == PaymentServerStatus.CHECKING) {
                             Text(
                                 text = "Connecting to payment server...",
                                 style = MaterialTheme.typography.labelSmall,
@@ -524,7 +548,63 @@ fun OrderSummaryScreen(
                 }
             }
 
-            if (isRazorpayReady && (
+            // Temporary Demo Pay Button for Instant Testing
+            if (isDemoEnabled) {
+                item {
+                    Surface(
+                        color = ApexTheme.colors.amber.background,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, ApexTheme.colors.amber.foreground.copy(alpha = 0.28f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Temporary Demo Test Mode",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = ApexTheme.colors.amber.foreground,
+                            )
+                            Text(
+                                text = "Tap below to accept payment immediately and test this ${if (draft.itemType == "NOTE") "note" else "batch"} inside Classroom.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ApexTheme.colors.slateText,
+                            )
+                            Button(
+                                onClick = onDemoPay,
+                                enabled = !isDemoPaying,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ApexTheme.colors.success,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("order_summary_demo_pay_button"),
+                            ) {
+                                if (isDemoPaying) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("ACCEPTING DEMO...")
+                                } else {
+                                    Text(
+                                        text = "DEMO PAY (INSTANT UNLOCK)",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isRazorpayEnabled && isRazorpayReady && (
                     serverStatus == PaymentServerStatus.OFFLINE ||
                     serverStatus == PaymentServerStatus.OUTDATED_SERVER ||
                     serverStatus == PaymentServerStatus.KEYS_MISSING
@@ -588,7 +668,7 @@ fun OrderSummaryScreen(
                 }
             }
 
-            if (!isRazorpayReady) {
+            if (isRazorpayEnabled && !isRazorpayReady) {
                 item {
                     Surface(
                         color = ApexTheme.colors.amber.background,
@@ -644,9 +724,15 @@ fun OrderSummaryScreen(
                             .padding(vertical = 12.dp, horizontal = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
-                        TrustItem(Icons.Outlined.Lock, "256-bit Secured")
-                        TrustItem(Icons.Outlined.VerifiedUser, "Razorpay Verified")
-                        TrustItem(Icons.Outlined.School, "Instant Unlock")
+                        if (isRazorpayEnabled) {
+                            TrustItem(Icons.Outlined.Lock, "256-bit Secured")
+                            TrustItem(Icons.Outlined.VerifiedUser, "Razorpay Verified")
+                            TrustItem(Icons.Outlined.School, "Instant Unlock")
+                        } else {
+                            TrustItem(Icons.Outlined.Lock, "Zero-Fee UPI")
+                            TrustItem(Icons.Outlined.VerifiedUser, "Admin Verified")
+                            TrustItem(Icons.Outlined.School, "Order Tracking")
+                        }
                     }
                 }
             }

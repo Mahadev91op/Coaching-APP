@@ -45,7 +45,8 @@ service cloud.firestore {
              (!('selectedGoalPath' in data) || (data.selectedGoalPath is list && data.selectedGoalPath.size() <= 8 && (data.selectedGoalPath.size() == 0 || data.selectedGoalPath[0] is string))) &&
              (!('selectedGoalLabel' in data) || data.selectedGoalLabel == null || (data.selectedGoalLabel is string && data.selectedGoalLabel.size() <= 120)) &&
              (!('notificationConsent' in data) || data.notificationConsent is bool) &&
-             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500 &&
+             (!('lastActiveDateIst' in data) || data.lastActiveDateIst == null || (data.lastActiveDateIst is string && data.lastActiveDateIst.size() <= 12 && data.lastActiveDateIst.matches('^\\d{4}-\\d{2}-\\d{2}$'))) &&
              data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 24 &&
              (!('referredByCode' in data) || data.referredByCode == null || (data.referredByCode is string && data.referredByCode.size() <= 24)) &&
              data.referralDiscountAvailable is bool &&
@@ -57,9 +58,9 @@ service cloud.firestore {
       return data.itemId is string && isValidId(data.itemId) &&
              data.itemType in ['COURSE', 'NOTE'] &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
-             data.completedLessonIds is list && data.completedLessonIds.size() <= 200 &&
+             data.completedLessonIds is list && data.completedLessonIds.size() <= 500 &&
              (data.completedLessonIds.size() == 0 || data.completedLessonIds[0] is string) &&
-             data.completedDppIds is list && data.completedDppIds.size() <= 200 &&
+             data.completedDppIds is list && data.completedDppIds.size() <= 500 &&
              (data.completedDppIds.size() == 0 || data.completedDppIds[0] is string) &&
              (!('lastLessonId' in data) || (data.lastLessonId is string && data.lastLessonId.size() <= 128)) &&
              data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
@@ -72,6 +73,10 @@ service cloud.firestore {
       return data.noteId is string && isValidId(data.noteId) &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
              data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+             (!('itemType' in data) || data.itemType in ['NOTE', 'BATCH']) &&
+             (!('subtitle' in data) || data.subtitle == null || (data.subtitle is string && data.subtitle.size() <= 160)) &&
+             (!('bannerUrl' in data) || data.bannerUrl == null || (data.bannerUrl is string && data.bannerUrl.size() <= 500)) &&
+             (!('bannerKey' in data) || data.bannerKey == null || (data.bannerKey is string && data.bannerKey.size() <= 80)) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
@@ -134,6 +139,31 @@ service cloud.firestore {
       allow get: if isSignedIn() && isValidId(batchId);
       allow list: if isSignedIn();
       allow write: if false;
+
+      // Normalized high-scale Classroom syllabus subcollections (read-only for students)
+      match /subjects/{subjectId} {
+        allow get: if isSignedIn() && isValidId(batchId) && isValidId(subjectId);
+        allow list: if isSignedIn() && isValidId(batchId);
+        allow write: if false;
+
+        match /chapters/{chapterId} {
+          allow get: if isSignedIn() && isValidId(batchId) && isValidId(subjectId) && isValidId(chapterId);
+          allow list: if isSignedIn() && isValidId(batchId) && isValidId(subjectId);
+          allow write: if false;
+
+          match /lectures/{lectureId} {
+            allow get: if isSignedIn() && isValidId(batchId) && isValidId(subjectId) && isValidId(chapterId) && isValidId(lectureId);
+            allow list: if isSignedIn() && isValidId(batchId) && isValidId(subjectId) && isValidId(chapterId);
+            allow write: if false;
+          }
+        }
+      }
+
+      match /live_sessions/{sessionId} {
+        allow get: if isSignedIn() && isValidId(batchId) && isValidId(sessionId);
+        allow list: if isSignedIn() && isValidId(batchId);
+        allow write: if false;
+      }
     }
 
     match /batch_chapters/{docId} {
@@ -188,7 +218,7 @@ service cloud.firestore {
                          'userId', 'displayName', 'email', 'photoUrl', 'phoneE164',
                          'preferredLanguage', 'selectedCategory', 'selectedGoalPath',
                          'selectedGoalLabel', 'notificationConsent',
-                         'streakDays', 'referralCode', 'referredByCode',
+                         'streakDays', 'lastActiveDateIst', 'referralCode', 'referredByCode',
                          'referralDiscountAvailable', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidUserProfile(incoming());
@@ -202,7 +232,7 @@ service cloud.firestore {
                          'displayName', 'photoUrl', 'phoneE164', 'preferredLanguage',
                          'selectedCategory', 'selectedGoalPath', 'selectedGoalLabel',
                          'notificationConsent',
-                         'streakDays', 'referredByCode', 'referralDiscountAvailable',
+                         'streakDays', 'lastActiveDateIst', 'referredByCode', 'referralDiscountAvailable',
                          'updatedAt'
                        ]);
 
@@ -250,7 +280,7 @@ service cloud.firestore {
                          isValidId(noteId) &&
                          incoming().noteId == noteId &&
                          incoming().keys().hasAll(['noteId', 'title', 'subject', 'createdAt']) &&
-                         incoming().keys().hasOnly(['noteId', 'title', 'subject', 'createdAt']) &&
+                         incoming().keys().hasOnly(['noteId', 'title', 'subject', 'itemType', 'subtitle', 'bannerUrl', 'bannerKey', 'createdAt']) &&
                          isValidBookmark(incoming());
 
         allow update: if false;

@@ -194,11 +194,53 @@ data class AnnouncementItem(
     @DocumentId val id: String = "",
     val batchId: String = "all",
     val authorName: String = "DevSam Academy",
+    val title: String = "",
     val message: String = "",
+    val category: String = "Updates",
+    val priority: String = "NORMAL",
+    val isPinned: Boolean = false,
     val liveLink: String = "",
+    val ctaLabel: String = "",
     val bannerUrl: String = "",
     val postedLabel: String = "",
-)
+    val targetAudience: String = "All Students",
+    val createdAtMillis: Long = 0L,
+    val expiresAtMillis: Long = 0L,
+    val isActive: Boolean = true,
+) {
+    fun isExpired(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        !isActive || (expiresAtMillis > 0L && nowMillis >= expiresAtMillis)
+
+    val resolvedCategory: String
+        get() {
+            val raw = category.trim().lowercase()
+            return when {
+                raw.contains("live") || (liveLink.isNotBlank() && raw.isBlank()) -> "Live"
+                raw.contains("important") || raw.contains("urgent") || priority.equals("HIGH", ignoreCase = true) || isPinned -> "Important"
+                raw.contains("batch") -> "Batch Updates"
+                else -> "Updates"
+            }
+        }
+
+    val priorityRank: Int
+        get() = when {
+            isPinned -> 3
+            priority.equals("HIGH", ignoreCase = true) || priority.equals("URGENT", ignoreCase = true) -> 2
+            resolvedCategory == "Live" -> 1
+            else -> 0
+        }
+
+    val resolvedPostedLabel: String
+        get() = postedLabel.ifBlank {
+            if (createdAtMillis > 0L) IstStreakCalculator.formatReadableIstDateTime(createdAtMillis)
+            else "Academy Notice"
+        }
+
+    val resolvedCtaLabel: String
+        get() = ctaLabel.ifBlank {
+            if (resolvedCategory == "Live") "Join Live Class" else "Open Link"
+        }
+}
 
 @Keep
 @IgnoreExtraProperties

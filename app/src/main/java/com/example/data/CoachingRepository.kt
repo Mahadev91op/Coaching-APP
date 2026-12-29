@@ -143,6 +143,7 @@ class CoachingRepository(private val db: FirebaseFirestore) {
             val cleanPhone = phoneE164?.trim()?.take(20)?.takeIf { it.isNotBlank() }
 
             if (!snap.exists()) {
+                val todayIst = IstStreakCalculator.todayIstDateString()
                 val payload = mutableMapOf<String, Any?>(
                     "userId" to uid,
                     "displayName" to safeName,
@@ -152,6 +153,7 @@ class CoachingRepository(private val db: FirebaseFirestore) {
                     "preferredLanguage" to if (preferredLanguage == "hi") "hi" else "en",
                     "selectedCategory" to "All",
                     "streakDays" to 1L,
+                    "lastActiveDateIst" to todayIst,
                     "referralCode" to code,
                     "referralDiscountAvailable" to true,
                     "createdAt" to FieldValue.serverTimestamp(),
@@ -181,11 +183,26 @@ class CoachingRepository(private val db: FirebaseFirestore) {
                 if (existing?.phoneE164.isNullOrBlank() && !cleanPhone.isNullOrBlank()) {
                     updates["phoneE164"] = cleanPhone
                 }
+                val streakResult = IstStreakCalculator.resolveDailyStreak(
+                    currentStreak = existing?.streakDays ?: 0L,
+                    lastActiveDateIst = existing?.lastActiveDateIst,
+                )
+                if (streakResult.didChange) {
+                    updates["streakDays"] = streakResult.streakDays
+                    updates["lastActiveDateIst"] = streakResult.lastActiveDateIst
+                }
                 if (updates.isNotEmpty()) {
                     updates["updatedAt"] = FieldValue.serverTimestamp()
                     docRef.update(updates.filterValues { it != null }).await()
                 }
-                Result.success(existing)
+                val mergedProfile = existing?.copy(
+                    displayName = (updates["displayName"] as? String) ?: existing.displayName,
+                    photoUrl = (updates["photoUrl"] as? String) ?: existing.photoUrl,
+                    phoneE164 = (updates["phoneE164"] as? String) ?: existing.phoneE164,
+                    streakDays = streakResult.streakDays,
+                    lastActiveDateIst = streakResult.lastActiveDateIst,
+                )
+                Result.success(mergedProfile)
             }
         } catch (e: CancellationException) {
             throw e
@@ -484,6 +501,37 @@ class CoachingRepository(private val db: FirebaseFirestore) {
         )
     }
 
+    suspend fun recordDailyIstCheckIn(): Result<IstStreakResolution?> {
+        val uid = auth.currentUser?.uid ?: return Result.success(null)
+        val path = "users/$uid"
+        return try {
+            val docRef = db.collection("users").document(uid)
+            val snap = docRef.get().await()
+            if (!snap.exists()) return Result.success(null)
+            val currentStreak = (snap.getLong("streakDays") ?: 0L)
+            val lastDate = snap.getString("lastActiveDateIst")
+            val resolved = IstStreakCalculator.resolveDailyStreak(
+                currentStreak = currentStreak,
+                lastActiveDateIst = lastDate,
+            )
+            if (resolved.didChange) {
+                docRef.update(
+                    mapOf(
+                        "streakDays" to resolved.streakDays,
+                        "lastActiveDateIst" to resolved.lastActiveDateIst,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                ).await()
+            }
+            Result.success(resolved)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun toggleBookmark(note: StandaloneNote, currentlyBookmarked: Boolean): Result<Unit> {
         var path = "users/${auth.currentUser?.uid ?: "unauth"}/bookmarks/${note.id}"
         return try {
@@ -494,20 +542,71 @@ class CoachingRepository(private val db: FirebaseFirestore) {
             if (currentlyBookmarked) {
                 docRef.delete().await()
             } else {
-                docRef.set(
-                    mapOf(
-                        "noteId" to note.id,
-                        "title" to note.title.take(160),
-                        "subject" to note.subject.take(80),
-                        "createdAt" to FieldValue.serverTimestamp(),
-                    )
-                ).await()
+                val payload = mutableMapOf<String, Any?>(
+                    "noteId" to note.id,
+                    "title" to note.title.ifBlank { "Untitled Note" }.take(160),
+                    "subject" to note.subject.ifBlank { "Notes" }.take(80),
+                    "itemType" to "NOTE",
+                    "subtitle" to listOf(note.medium, note.groupType).filter { it.isNotBlank() }.joinToString(" • ").take(160),
+                    "bannerUrl" to note.coverUrl.take(500).takeIf { it.isNotBlank() },
+                    "bannerKey" to note.coverKey.take(80).takeIf { it.isNotBlank() },
+                    "createdAt" to FieldValue.serverTimestamp(),
+                ).filterValues { it != null }
+                docRef.set(payload).await()
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleBatchBookmark(batch: BatchItem, currentlyBookmarked: Boolean): Result<Unit> {
+        var path = "users/${auth.currentUser?.uid ?: "unauth"}/bookmarks/${batch.id}"
+        return try {
+            val uid = requireUserId()
+            val docRef = db.collection("users").document(uid)
+                .collection("bookmarks").document(batch.id)
+            path = docRef.path
+            if (currentlyBookmarked) {
+                docRef.delete().await()
+            } else {
+                val payload = mutableMapOf<String, Any?>(
+                    "noteId" to batch.id,
+                    "title" to batch.title.ifBlank { "Batch" }.take(160),
+                    "subject" to batch.classTag.ifBlank { batch.board.ifBlank { "Batch" } }.take(80),
+                    "itemType" to "BATCH",
+                    "subtitle" to listOf(batch.medium, batch.board).filter { it.isNotBlank() }.joinToString(" • ").take(160),
+                    "bannerUrl" to batch.bannerUrl.take(500).takeIf { it.isNotBlank() },
+                    "bannerKey" to batch.bannerKey.take(80).takeIf { it.isNotBlank() },
+                    "createdAt" to FieldValue.serverTimestamp(),
+                ).filterValues { it != null }
+                docRef.set(payload).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun removeBookmarkById(itemId: String): Result<Unit> {
+        var path = "users/${auth.currentUser?.uid ?: "unauth"}/bookmarks/$itemId"
+        return try {
+            val uid = requireUserId()
+            val docRef = db.collection("users").document(uid)
+                .collection("bookmarks").document(itemId)
+            path = docRef.path
+            docRef.delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }

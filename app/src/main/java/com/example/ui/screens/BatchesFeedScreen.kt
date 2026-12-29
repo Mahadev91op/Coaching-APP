@@ -24,17 +24,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.BatchItem
 import com.example.ui.components.AsyncDrawableImage
+import com.example.ui.components.BatchFeedSkeletonList
 import com.example.ui.components.ExploreTileIllustration
 import com.example.ui.components.StylishHamburgerButton
 import com.example.ui.components.batchBannerDrawable
@@ -70,6 +74,9 @@ fun BatchesFeedScreen(
     isLoading: Boolean,
     selectedGoalLabel: String,
     searchQuery: String,
+    enrolledBatchIds: Set<String> = emptySet(),
+    bookmarkedIds: Set<String> = emptySet(),
+    hasUnreadAnnouncements: Boolean = false,
     onSearchChange: (String) -> Unit,
     onChangeGoal: () -> Unit,
     onOpenAnnouncements: () -> Unit,
@@ -78,6 +85,8 @@ fun BatchesFeedScreen(
     onOpenMenu: () -> Unit,
     onBatchClick: (BatchItem) -> Unit,
     onBuyNowClick: (BatchItem) -> Unit,
+    onEnterClassroom: (BatchItem) -> Unit = onBatchClick,
+    onToggleBookmark: (BatchItem) -> Unit = {},
 ) {
     var showAllGoals by remember(selectedGoalLabel) { mutableStateOf(false) }
 
@@ -206,13 +215,16 @@ fun BatchesFeedScreen(
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(20.dp),
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .align(Alignment.TopEnd)
-                                        .padding(0.dp)
-                                        .offsetDot(),
-                                )
+                                if (hasUnreadAnnouncements) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(top = 7.dp, end = 8.dp)
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(ApexTheme.colors.success),
+                                    )
+                                }
                             }
                         }
                     }
@@ -223,12 +235,7 @@ fun BatchesFeedScreen(
 
         // 2. Smooth 60fps Scrollable Feed (Goal Bar scrolls naturally out on scroll down & back on scroll up!)
         if (isLoading && batches.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
+            BatchFeedSkeletonList()
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -424,10 +431,16 @@ fun BatchesFeedScreen(
                         key = { it.id },
                         contentType = { "batch_card" },
                     ) { batch ->
+                        val isEnrolled = batch.id in enrolledBatchIds
+                        val isBookmarked = batch.id in bookmarkedIds
                         BatchFeedCard(
                             batch = batch,
+                            isEnrolled = isEnrolled,
+                            isBookmarked = isBookmarked,
                             onCardClick = { onBatchClick(batch) },
                             onBuyNowClick = { onBuyNowClick(batch) },
+                            onEnterClassroom = { onEnterClassroom(batch) },
+                            onToggleBookmark = { onToggleBookmark(batch) },
                             modifier = Modifier.padding(horizontal = 14.dp),
                         )
                     }
@@ -436,11 +449,6 @@ fun BatchesFeedScreen(
         }
     }
 }
-
-@Composable
-private fun Modifier.offsetDot(): Modifier = this
-    .clip(CircleShape)
-    .background(ApexTheme.colors.danger)
 
 @Composable
 private fun ExploreIllustratedCard(
@@ -479,8 +487,12 @@ private fun ExploreIllustratedCard(
 @Composable
 private fun BatchFeedCard(
     batch: BatchItem,
+    isEnrolled: Boolean,
+    isBookmarked: Boolean,
     onCardClick: () -> Unit,
     onBuyNowClick: () -> Unit,
+    onEnterClassroom: () -> Unit,
+    onToggleBookmark: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pastel = ApexTheme.colors.pastelFor(batch.accentToken)
@@ -512,37 +524,90 @@ private fun BatchFeedCard(
                     contentDescription = batch.title,
                     modifier = Modifier.fillMaxSize(),
                 )
-                Surface(
-                    color = ApexTheme.colors.cardSurface.copy(alpha = 0.95f),
-                    shape = RoundedCornerShape(8.dp),
+                Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = batch.classTag.ifBlank { batch.board },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = pastel.foreground,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
+                    Surface(
+                        color = ApexTheme.colors.cardSurface.copy(alpha = 0.95f),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(
+                            text = batch.classTag.ifBlank { batch.board },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = pastel.foreground,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(
+                            text = batch.medium.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ApexTheme.colors.cardSurface,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                 }
-                Surface(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    shape = RoundedCornerShape(8.dp),
+                // Bookmark Save Toggle (full 48.dp touch target)
+                IconButton(
+                    onClick = onToggleBookmark,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(10.dp),
+                        .padding(4.dp)
+                        .testTag("batch_bookmark_${batch.id}"),
                 ) {
-                    Text(
-                        text = batch.medium.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = ApexTheme.colors.cardSurface,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
+                    Surface(
+                        color = ApexTheme.colors.cardSurface.copy(alpha = 0.94f),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, ApexTheme.colors.borderStrong),
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                                contentDescription = if (isBookmarked) "Remove batch from saved" else "Save batch",
+                                tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 }
-                if (batch.statusLabel.isNotBlank()) {
+                if (isEnrolled) {
+                    Surface(
+                        color = ApexTheme.colors.success,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = ApexTheme.colors.cardSurface,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = "ENROLLED",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = ApexTheme.colors.cardSurface,
+                            )
+                        }
+                    }
+                } else if (batch.statusLabel.isNotBlank()) {
                     Surface(
                         color = ApexTheme.colors.successSoft,
                         shape = RoundedCornerShape(8.dp),
@@ -636,39 +701,65 @@ private fun BatchFeedCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "₹${batch.salePriceInr}",
-                                fontSize = 21.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            if (batch.mrpInr > batch.salePriceInr) {
-                                Text(
-                                    text = "₹${batch.mrpInr}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = ApexTheme.colors.mutedText,
-                                    textDecoration = TextDecoration.LineThrough,
-                                )
-                            }
-                        }
-                        if (batch.discountPercent > 0) {
-                            Spacer(Modifier.height(3.dp))
-                            Surface(
-                                color = ApexTheme.colors.successSoft,
-                                shape = RoundedCornerShape(6.dp),
+                        if (isEnrolled) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = ApexTheme.colors.success,
+                                    modifier = Modifier.size(18.dp),
+                                )
                                 Text(
-                                    text = "${batch.discountPercent}% OFF",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = "Purchased",
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = ApexTheme.colors.success,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                 )
+                            }
+                            Text(
+                                text = "Full access unlocked",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = ApexTheme.colors.mutedText,
+                            )
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "₹${batch.salePriceInr}",
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                if (batch.mrpInr > batch.salePriceInr) {
+                                    Text(
+                                        text = "₹${batch.mrpInr}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = ApexTheme.colors.mutedText,
+                                        textDecoration = TextDecoration.LineThrough,
+                                    )
+                                }
+                            }
+                            if (batch.discountPercent > 0) {
+                                Spacer(Modifier.height(3.dp))
+                                Surface(
+                                    color = ApexTheme.colors.successSoft,
+                                    shape = RoundedCornerShape(6.dp),
+                                ) {
+                                    Text(
+                                        text = "${batch.discountPercent}% OFF",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = ApexTheme.colors.success,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -678,22 +769,34 @@ private fun BatchFeedCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Button(
-                            onClick = onBuyNowClick,
+                            onClick = if (isEnrolled) onEnterClassroom else onBuyNowClick,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                containerColor = if (isEnrolled) ApexTheme.colors.success else MaterialTheme.colorScheme.primary,
+                                contentColor = ApexTheme.colors.cardSurface,
                             ),
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(
+                                horizontal = if (isEnrolled) 14.dp else 20.dp,
+                                vertical = 10.dp,
+                            ),
                             modifier = Modifier
-                                .height(46.dp)
-                                .testTag("batch_buy_now_${batch.id}"),
+                                .height(48.dp)
+                                .testTag(if (isEnrolled) "batch_enter_classroom_${batch.id}" else "batch_buy_now_${batch.id}"),
                         ) {
                             Text(
-                                text = "Buy Now",
+                                text = if (isEnrolled) "Enter Classroom" else "Buy Now",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
                             )
+                            if (isEnrolled) {
+                                Spacer(Modifier.width(5.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         }
                         Surface(
                             color = ApexTheme.colors.tint,

@@ -1,5 +1,7 @@
 package com.example
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -34,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,12 +52,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.config.WhiteLabelConfig
 import com.example.data.AnnouncementItem
+import com.example.data.AnnouncementReadPreferences
 import com.example.data.AppTab
 import com.example.data.BatchDemoVideo
 import com.example.data.BatchItem
@@ -65,8 +72,11 @@ import com.example.data.CouponItem
 import com.example.data.GoalCatalog
 import com.example.data.GoalCatalogRepository
 import com.example.data.GoalSelectionResult
+import com.example.data.ClassroomRepository
 import com.example.data.GoogleSignInPayload
+import com.example.data.LectureNode
 import com.example.data.LegalTopic
+import com.example.data.LiveSessionNode
 import com.example.data.OnboardingPreferences
 import com.example.data.OnboardingSnapshot
 import com.example.data.OrderDraft
@@ -74,28 +84,36 @@ import com.example.data.PaymentConfig
 import com.example.data.PaymentServerStatus
 import com.example.data.PendingPaymentStore
 import com.example.data.PendingRazorpayPayment
+import com.example.data.PlaybackResumeStore
 import com.example.data.RazorpayPaymentService
 import com.example.data.ReferralConfig
 import com.example.data.SeedCatalog
 import com.example.data.StandaloneNote
+import com.example.data.SubjectNode
+import com.example.data.InstalledUpiApp
 import com.example.data.ThemePreferences
 import com.example.data.UiState
 import com.example.data.attemptAutoSignIn
+import com.example.data.discoverInstalledUpiApps
 import com.example.data.findActivity
 import com.example.data.signOutUser
 import com.example.data.toOrderDraft
 import com.example.ui.components.ApexTopHeader
+import com.example.ui.components.BrandedLaunchSplash
 import com.example.ui.components.DevSamDrawerContent
 import com.example.ui.components.SlimBottomNavigationBar
+import com.example.ui.components.buildUpiPaymentUri
 import com.example.ui.screens.AnnouncementsScreen
 import com.example.ui.screens.ApplyCouponScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BatchClassroomScreen
 import com.example.ui.screens.BatchDetailScreen
 import com.example.ui.screens.BatchesFeedScreen
+import com.example.ui.screens.ClassroomVideoPlayerScreen
 import com.example.ui.screens.CourseDetailSheet
 import com.example.ui.screens.CoursesScreen
 import com.example.ui.screens.DemoVideoPlayerScreen
+import com.example.ui.screens.DynamicUpiQrScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MyClassesScreen
 import com.example.ui.screens.NoteReaderScreen
@@ -103,8 +121,11 @@ import com.example.ui.screens.NotesStoreScreen
 import com.example.ui.screens.OnboardingFlowScreen
 import com.example.ui.screens.OnboardingStep
 import com.example.ui.screens.OrderSummaryScreen
+import com.example.ui.screens.PayWithUpiBottomSheet
+import com.example.ui.screens.PaymentMethodsScreen
 import com.example.ui.screens.PaymentSuccessScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.SubjectSyllabusScreen
 import com.example.ui.sheets.LegalModalSheet
 import com.example.ui.sheets.ReferralSheet
 import com.example.ui.sheets.SampleNoteReaderDialog
@@ -117,6 +138,7 @@ import com.google.firebase.auth.auth
 import com.razorpay.Checkout
 import com.razorpay.PaymentData
 import com.razorpay.PaymentResultWithDataListener
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
@@ -139,7 +161,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        Checkout.preload(applicationContext)
+        // Razorpay paused temporarily via WhiteLabelConfig.ENABLE_RAZORPAY = false.
+        // Uncomment below when re-enabling live Razorpay checkout:
+        // if (WhiteLabelConfig.ENABLE_RAZORPAY) Checkout.preload(applicationContext)
         setContent {
             val context = LocalContext.current
             val themePrefs = remember(context) { ThemePreferences(context.applicationContext) }
@@ -192,6 +216,7 @@ private fun ApexHubRoot(
     var showAuthPrompt by remember { mutableStateOf(false) }
     var isSigningOut by remember { mutableStateOf(false) }
     var launchOnBatchesTab by remember { mutableStateOf(false) }
+    var showLaunchSplash by remember { mutableStateOf(true) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -204,6 +229,7 @@ private fun ApexHubRoot(
     }
 
     LaunchedEffect(Unit) {
+        val startMs = System.currentTimeMillis()
         goalCatalog = catalogRepo.fetchGoalCatalog()
         if (currentUser == null) {
             attemptAutoSignIn(
@@ -214,6 +240,9 @@ private fun ApexHubRoot(
                 scope = scope,
             )
         }
+        val elapsed = System.currentTimeMillis() - startMs
+        if (elapsed < 750L) delay(750L - elapsed)
+        showLaunchSplash = false
     }
 
     fun syncAuthenticatedGoogleUser(
@@ -290,130 +319,138 @@ private fun ApexHubRoot(
         }
     }
 
-    val user = currentUser
-    when {
-        !onboarding.completed || showGoalPickerOverlay -> {
-            OnboardingFlowScreen(
-                catalog = goalCatalog,
-                initialStep = when {
-                    showGoalPickerOverlay -> OnboardingStep.SELECT_GOAL
-                    user != null && !onboarding.completed -> OnboardingStep.SELECT_GOAL
-                    else -> OnboardingStep.LOGIN
-                },
-                initialName = onboarding.studentName.ifBlank { user?.displayName.orEmpty() },
-                initialPhoneDigits = onboarding.phoneE164.removePrefix("+91").filter { it.isDigit() },
-                initialLanguage = onboarding.preferredLanguage,
-                signedInEmail = user?.email.orEmpty(),
-                authScope = scope,
-                onGoogleAuthSuccess = { payload, phoneDigits, lang ->
-                    syncAuthenticatedGoogleUser(payload, phoneDigits, lang)
-                },
-                onOpenLegal = { authLegalTopic = it },
-                onCompleted = { name, phoneE164, lang, goal, notifGranted ->
-                    scope.launch {
-                        val activeUser = Firebase.auth.currentUser
-                        val finalName = name.ifBlank {
-                            activeUser?.displayName?.takeIf { it.isNotBlank() }
-                                ?: activeUser?.email?.substringBefore("@").orEmpty()
-                        }
-                        onboardingPrefs.saveProfilePreview(finalName, phoneE164, lang)
-                        onboardingPrefs.saveNotificationConsent(notifGranted)
-                        onboardingPrefs.saveGoalSelection(goal, markCompleted = true)
-                        if (activeUser != null) {
-                            val repo = CoachingRepository(context.applicationContext)
-                            repo.ensureUserProfile(
-                                preferredName = finalName,
-                                preferredEmail = activeUser.email,
-                                preferredPhotoUrl = activeUser.photoUrl?.toString(),
-                                phoneE164 = phoneE164,
-                                preferredLanguage = lang,
-                            )
-                            repo.updateOnboardingGoal(
-                                studentName = finalName,
-                                phoneE164 = phoneE164,
-                                preferredLanguage = lang,
-                                goal = goal,
-                                notificationConsent = notifGranted,
-                            )
-                        }
-                        showGoalPickerOverlay = false
-                        launchOnBatchesTab = true
+    Box(modifier = Modifier.fillMaxSize()) {
+        Crossfade(targetState = showLaunchSplash, label = "launch_splash_crossfade") { showingSplash ->
+            if (showingSplash) {
+                BrandedLaunchSplash()
+            } else {
+                val activeUser = currentUser
+                when {
+                    !onboarding.completed || showGoalPickerOverlay -> {
+                        OnboardingFlowScreen(
+                            catalog = goalCatalog,
+                            initialStep = when {
+                                showGoalPickerOverlay -> OnboardingStep.SELECT_GOAL
+                                activeUser != null && !onboarding.completed -> OnboardingStep.SELECT_GOAL
+                                else -> OnboardingStep.LOGIN
+                            },
+                            initialName = onboarding.studentName.ifBlank { activeUser?.displayName.orEmpty() },
+                            initialPhoneDigits = onboarding.phoneE164.removePrefix("+91").filter { it.isDigit() },
+                            initialLanguage = onboarding.preferredLanguage,
+                            signedInEmail = activeUser?.email.orEmpty(),
+                            authScope = scope,
+                            onGoogleAuthSuccess = { payload, phoneDigits, lang ->
+                                syncAuthenticatedGoogleUser(payload, phoneDigits, lang)
+                            },
+                            onOpenLegal = { authLegalTopic = it },
+                            onCompleted = { name, phoneE164, lang, goal, notifGranted ->
+                                scope.launch {
+                                    val signedIn = Firebase.auth.currentUser
+                                    val finalName = name.ifBlank {
+                                        signedIn?.displayName?.takeIf { it.isNotBlank() }
+                                            ?: signedIn?.email?.substringBefore("@").orEmpty()
+                                    }
+                                    onboardingPrefs.saveProfilePreview(finalName, phoneE164, lang)
+                                    onboardingPrefs.saveNotificationConsent(notifGranted)
+                                    onboardingPrefs.saveGoalSelection(goal, markCompleted = true)
+                                    if (signedIn != null) {
+                                        val repo = CoachingRepository(context.applicationContext)
+                                        repo.ensureUserProfile(
+                                            preferredName = finalName,
+                                            preferredEmail = signedIn.email,
+                                            preferredPhotoUrl = signedIn.photoUrl?.toString(),
+                                            phoneE164 = phoneE164,
+                                            preferredLanguage = lang,
+                                        )
+                                        repo.updateOnboardingGoal(
+                                            studentName = finalName,
+                                            phoneE164 = phoneE164,
+                                            preferredLanguage = lang,
+                                            goal = goal,
+                                            notificationConsent = notifGranted,
+                                        )
+                                    }
+                                    showGoalPickerOverlay = false
+                                    launchOnBatchesTab = true
+                                }
+                            },
+                        )
                     }
-                },
-            )
-        }
 
-        showAuthPrompt && user == null -> {
-            BackHandler { showAuthPrompt = false }
-            AuthScreen(
-                authScope = scope,
-                onAuthSuccess = { payload ->
-                    syncAuthenticatedGoogleUser(payload)
-                },
-                onOpenLegal = { authLegalTopic = it },
-            )
-        }
+                    showAuthPrompt && activeUser == null -> {
+                        BackHandler { showAuthPrompt = false }
+                        AuthScreen(
+                            authScope = scope,
+                            onAuthSuccess = { payload ->
+                                syncAuthenticatedGoogleUser(payload)
+                            },
+                            onOpenLegal = { authLegalTopic = it },
+                        )
+                    }
 
-        user != null -> {
-            key(user.uid) {
-                val repository = remember(user.uid) { CoachingRepository(context.applicationContext) }
-                val vm: AppViewModel = viewModel(
-                    key = user.uid,
-                    factory = viewModelFactory {
-                        initializer { AppViewModel(repository) }
-                    },
-                )
-                AuthenticatedAppShell(
-                    displayName = onboarding.studentName.ifBlank { user.displayName.orEmpty() },
-                    email = user.email.orEmpty(),
-                    photoUrl = user.photoUrl?.toString(),
-                    selectedGoalLabel = onboarding.selectedGoalLabel,
-                    onChangeGoal = { showGoalPickerOverlay = true },
-                    isDarkTheme = isDarkTheme,
-                    onToggleTheme = onToggleTheme,
-                    coachingRepo = repository,
-                    viewModel = vm,
-                    launchOnBatchesTab = launchOnBatchesTab,
-                    onConsumeBatchesLaunch = { launchOnBatchesTab = false },
-                    onSignOut = {
-                        isSigningOut = true
-                        showGoalPickerOverlay = false
-                        showAuthPrompt = false
-                        launchOnBatchesTab = false
-                        scope.launch {
-                            onboardingPrefs.clearSession()
-                            currentUser = null
-                            signOutUser(credentialManager, scope) {
-                                isSigningOut = false
-                            }
+                    activeUser != null -> {
+                        key(activeUser.uid) {
+                            val repository = remember(activeUser.uid) { CoachingRepository(context.applicationContext) }
+                            val vm: AppViewModel = viewModel(
+                                key = activeUser.uid,
+                                factory = viewModelFactory {
+                                    initializer { AppViewModel(repository) }
+                                },
+                            )
+                            AuthenticatedAppShell(
+                                displayName = onboarding.studentName.ifBlank { activeUser.displayName.orEmpty() },
+                                email = activeUser.email.orEmpty(),
+                                photoUrl = activeUser.photoUrl?.toString(),
+                                selectedGoalLabel = onboarding.selectedGoalLabel,
+                                onChangeGoal = { showGoalPickerOverlay = true },
+                                isDarkTheme = isDarkTheme,
+                                onToggleTheme = onToggleTheme,
+                                coachingRepo = repository,
+                                viewModel = vm,
+                                launchOnBatchesTab = launchOnBatchesTab,
+                                onConsumeBatchesLaunch = { launchOnBatchesTab = false },
+                                onSignOut = {
+                                    isSigningOut = true
+                                    showGoalPickerOverlay = false
+                                    showAuthPrompt = false
+                                    launchOnBatchesTab = false
+                                    scope.launch {
+                                        onboardingPrefs.clearSession()
+                                        currentUser = null
+                                        signOutUser(credentialManager, scope) {
+                                            isSigningOut = false
+                                        }
+                                    }
+                                },
+                            )
                         }
-                    },
-                )
+                    }
+
+                    else -> {
+                        PreviewHomeShell(
+                            onboarding = onboarding,
+                            isDarkTheme = isDarkTheme,
+                            onToggleTheme = onToggleTheme,
+                            onChangeGoal = { showGoalPickerOverlay = true },
+                            onSignInRequest = { showAuthPrompt = true },
+                            authScope = scope,
+                            onAuthSuccess = { payload ->
+                                syncAuthenticatedGoogleUser(payload)
+                            },
+                            onOpenLegal = { authLegalTopic = it },
+                        )
+                    }
+                }
             }
         }
 
-        else -> {
-            PreviewHomeShell(
-                onboarding = onboarding,
-                isDarkTheme = isDarkTheme,
-                onToggleTheme = onToggleTheme,
-                onChangeGoal = { showGoalPickerOverlay = true },
-                onSignInRequest = { showAuthPrompt = true },
-                authScope = scope,
-                onAuthSuccess = { payload ->
-                    syncAuthenticatedGoogleUser(payload)
-                },
-                onOpenLegal = { authLegalTopic = it },
+        authLegalTopic?.let { topic ->
+            LegalModalSheet(
+                topic = topic,
+                onCopyMessage = {},
+                onDismiss = { authLegalTopic = null },
             )
         }
-    }
-
-    authLegalTopic?.let { topic ->
-        LegalModalSheet(
-            topic = topic,
-            onCopyMessage = {},
-            onDismiss = { authLegalTopic = null },
-        )
     }
 }
 
@@ -536,17 +573,27 @@ private fun PreviewHomeShell(
 private sealed interface BatchFlowOverlay {
     data class BatchDetail(val batch: BatchItem) : BatchFlowOverlay
     data class BatchClassroom(val batch: BatchItem) : BatchFlowOverlay
+    data class SubjectSyllabus(val batch: BatchItem, val subject: SubjectNode) : BatchFlowOverlay
+    data class ClassroomPlayer(
+        val batch: BatchItem,
+        val lecture: LectureNode,
+        val playlist: List<LectureNode>,
+        val returnToSubject: SubjectNode? = null,
+    ) : BatchFlowOverlay
     data class DemoVideo(val batch: BatchItem, val video: BatchDemoVideo) : BatchFlowOverlay
     data class NoteReader(val note: StandaloneNote) : BatchFlowOverlay
     data class Announcements(val batchId: String?) : BatchFlowOverlay
     data object OrderSummary : BatchFlowOverlay
     data object ApplyCoupon : BatchFlowOverlay
+    data object PaymentMethods : BatchFlowOverlay
+    data object DynamicQr : BatchFlowOverlay
     data class PaymentSuccess(
         val itemId: String,
         val itemType: String,
         val itemTitle: String,
         val paymentId: String,
         val amountInr: Long,
+        val isDemo: Boolean = false,
     ) : BatchFlowOverlay
 }
 
@@ -567,6 +614,10 @@ private fun AuthenticatedAppShell(
 ) {
     val context = LocalContext.current
     val batchRepo = remember(context) { BatchRepository(context.applicationContext) }
+    val classroomRepo = remember(context) { ClassroomRepository(context.applicationContext) }
+    val resumeStore = remember(context) { PlaybackResumeStore(context.applicationContext) }
+    val resumeEntries by resumeStore.resumeEntries.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val downloadedPdfIds by resumeStore.downloadedPdfs.collectAsStateWithLifecycle(initialValue = emptyMap())
     val razorpayService = remember { RazorpayPaymentService() }
     val pendingStore = remember(context) { PendingPaymentStore(context.applicationContext) }
     val pendingPayment by pendingStore.pendingPayment.collectAsStateWithLifecycle(initialValue = null)
@@ -579,6 +630,7 @@ private fun AuthenticatedAppShell(
 
     val courses by viewModel.courses.collectAsStateWithLifecycle()
     val standaloneNotes by viewModel.standaloneNotes.collectAsStateWithLifecycle()
+    val isNotesLoading by viewModel.isNotesLoading.collectAsStateWithLifecycle()
     val filteredNotes by viewModel.filteredNotes.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val userProfileState by viewModel.userProfileState.collectAsStateWithLifecycle()
@@ -590,25 +642,47 @@ private fun AuthenticatedAppShell(
     val activeLegalTopic by viewModel.activeLegalTopic.collectAsStateWithLifecycle()
     val showReferralSheet by viewModel.showReferralSheet.collectAsStateWithLifecycle()
 
+    val announcementReadPrefs = remember(context) { AnnouncementReadPreferences(context.applicationContext) }
+    val readAnnouncementIds by announcementReadPrefs.readIds.collectAsStateWithLifecycle(initialValue = emptySet())
+
     val profile = (userProfileState as? UiState.Success)?.data
     val enrollments = (enrollmentsState as? UiState.Success)?.data.orEmpty()
     val orders = (ordersState as? UiState.Success)?.data.orEmpty()
-    val bookmarkedIds = remember(bookmarks) { bookmarks.map { it.noteId }.toSet() }
+    val bookmarkedIds = remember(bookmarks) { bookmarks.map { it.itemId }.toSet() }
+    val enrolledBatchIds = remember(enrollments, orders) {
+        val fromEnroll = enrollments.filter { it.itemType == "COURSE" }.map { it.itemId }.toSet()
+        val fromOrders = orders.filter { it.itemType == "COURSE" && it.status == "APPROVED" }.map { it.itemId }.toSet()
+        fromEnroll + fromOrders
+    }
+    val ownedNoteIds = remember(enrollments, orders) {
+        val fromEnroll = enrollments.filter { it.itemType == "NOTE" }.map { it.itemId }.toSet()
+        val fromOrders = orders.filter { it.itemType == "NOTE" && it.status == "APPROVED" }.map { it.itemId }.toSet()
+        fromEnroll + fromOrders
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Batch catalog + Checkout flow state (100% Firestore-driven with seed fallback)
+    // Batch catalog + Checkout flow state (100% Firestore-driven)
     var batches by remember { mutableStateOf<List<BatchItem>>(emptyList()) }
     var isBatchesLoading by remember { mutableStateOf(true) }
+    var isAnnouncementsLoading by remember { mutableStateOf(true) }
     var batchSearch by remember { mutableStateOf("") }
     var allAnnouncements by remember { mutableStateOf<List<AnnouncementItem>>(emptyList()) }
     var activeBatchFolders by remember { mutableStateOf<List<BatchSubjectFolder>>(emptyList()) }
+    var activeClassroomSubjects by remember { mutableStateOf<List<SubjectNode>>(emptyList()) }
+    var activeLiveSessions by remember { mutableStateOf<List<LiveSessionNode>>(emptyList()) }
+    var homeLiveSession by remember { mutableStateOf<Pair<BatchItem, LiveSessionNode>?>(null) }
+    var isClassroomSubjectsLoading by remember { mutableStateOf(false) }
+    var isClassroomLiveLoading by remember { mutableStateOf(false) }
+    var optimisticCompletedByBatch by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
     var activeBatchAnnouncements by remember { mutableStateOf<List<AnnouncementItem>>(emptyList()) }
     var coupons by remember { mutableStateOf<List<CouponItem>>(emptyList()) }
     var paymentConfig by remember { mutableStateOf(PaymentConfig()) }
     var referralConfig by remember { mutableStateOf(ReferralConfig()) }
     var overlay by remember { mutableStateOf<BatchFlowOverlay?>(null) }
     var currentDraft by remember { mutableStateOf<OrderDraft?>(null) }
+    var showUpiSheet by remember { mutableStateOf(false) }
     var isDemoEnrolling by remember { mutableStateOf(false) }
+    var isDemoPaying by remember { mutableStateOf(false) }
     var demoBuyingNoteId by remember { mutableStateOf<String?>(null) }
     var isStartingRazorpay by remember { mutableStateOf(false) }
     var isWakingServer by remember { mutableStateOf(false) }
@@ -617,8 +691,26 @@ private fun AuthenticatedAppShell(
     var activeRzpFirestoreOrderId by remember { mutableStateOf("") }
     var activeRzpOrderId by remember { mutableStateOf("") }
     var announcementsReturnOverlay by remember { mutableStateOf<BatchFlowOverlay?>(null) }
+    var classroomInitialTab by remember { mutableIntStateOf(0) }
     val flowScope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val installedUpiApps = remember(context) { discoverInstalledUpiApps(context) }
+
+    val hasUnreadAnnouncements = remember(allAnnouncements, readAnnouncementIds) {
+        allAnnouncements.any { it.id !in readAnnouncementIds }
+    }
+
+    // Re-check IST streak cleanly whenever app resumes to foreground
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshDailyIstStreak()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // GPU-only auto-hide bottom bar offset (zero LazyColumn jitter)
     val density = LocalDensity.current
@@ -647,10 +739,17 @@ private fun AuthenticatedAppShell(
         isBatchesLoading = true
         batches = batchRepo.loadBatches()
         coupons = batchRepo.loadCoupons()
-        allAnnouncements = batchRepo.loadAnnouncements(null)
         paymentConfig = batchRepo.loadPaymentConfig()
         referralConfig = batchRepo.loadReferralConfig()
         isBatchesLoading = false
+    }
+
+    LaunchedEffect(batchRepo) {
+        isAnnouncementsLoading = true
+        batchRepo.observeAnnouncements().collect { liveList ->
+            allAnnouncements = liveList
+            isAnnouncementsLoading = false
+        }
     }
 
     suspend fun pingPaymentServer() {
@@ -800,17 +899,53 @@ private fun AuthenticatedAppShell(
                 activeBatchAnnouncements = batchRepo.loadAnnouncements(ov.batch.id)
             }
             is BatchFlowOverlay.BatchClassroom -> {
-                activeBatchFolders = batchRepo.loadBatchChapters(ov.batch.id)
+                isClassroomSubjectsLoading = true
+                isClassroomLiveLoading = true
+                val legacy = batchRepo.loadBatchChapters(ov.batch.id)
+                activeBatchFolders = legacy
+                activeClassroomSubjects = classroomRepo.loadSubjects(ov.batch.id, legacy)
+                isClassroomSubjectsLoading = false
+                activeLiveSessions = classroomRepo.loadLiveSessions(ov.batch.id)
+                isClassroomLiveLoading = false
                 activeBatchAnnouncements = batchRepo.loadAnnouncements(ov.batch.id)
+            }
+            is BatchFlowOverlay.SubjectSyllabus -> {
+                if (activeBatchFolders.isEmpty()) {
+                    activeBatchFolders = batchRepo.loadBatchChapters(ov.batch.id)
+                }
             }
             is BatchFlowOverlay.Announcements -> {
                 activeBatchAnnouncements = batchRepo.loadAnnouncements(ov.batchId)
             }
             BatchFlowOverlay.OrderSummary -> {
-                pingPaymentServer()
+                // Razorpay health warm-up paused while ENABLE_RAZORPAY = false.
+                // Uncomment to re-enable Render warm-up ping:
+                // if (WhiteLabelConfig.ENABLE_RAZORPAY) pingPaymentServer()
             }
             else -> Unit
         }
+    }
+
+    LaunchedEffect(enrolledBatchIds, batches) {
+        val enrolledList = batches.filter { it.id in enrolledBatchIds }
+        if (enrolledList.isEmpty()) {
+            homeLiveSession = null
+            return@LaunchedEffect
+        }
+        var found: Pair<BatchItem, LiveSessionNode>? = null
+        for (b in enrolledList.take(5)) {
+            val sessions = classroomRepo.loadLiveSessions(b.id)
+            val live = sessions.firstOrNull { it.isLiveNow }
+            if (live != null) {
+                found = b to live
+                break
+            }
+            if (found == null) {
+                val upcoming = sessions.firstOrNull { it.isUpcoming }
+                if (upcoming != null) found = b to upcoming
+            }
+        }
+        homeLiveSession = found
     }
 
     LaunchedEffect(launchOnBatchesTab) {
@@ -821,15 +956,62 @@ private fun AuthenticatedAppShell(
     }
 
     fun startOrderDraft(batch: BatchItem) {
+        if (batch.id in enrolledBatchIds) {
+            viewModel.notify("Already enrolled — opening Classroom")
+            overlay = BatchFlowOverlay.BatchClassroom(batch)
+            return
+        }
         val code = "DSA-${UUID.randomUUID().toString().take(6).uppercase(Locale.US)}"
         currentDraft = OrderDraft(batch = batch, itemType = "COURSE", orderCode = code)
         overlay = BatchFlowOverlay.OrderSummary
     }
 
     fun startNoteOrderDraft(note: StandaloneNote) {
+        if (note.id in ownedNoteIds || note.isFree) {
+            viewModel.notify(if (note.id in ownedNoteIds) "Already owned — opening Note" else "Opening free note")
+            overlay = BatchFlowOverlay.NoteReader(note)
+            return
+        }
         val code = "DSA-${UUID.randomUUID().toString().take(6).uppercase(Locale.US)}"
         currentDraft = note.toOrderDraft(code)
         overlay = BatchFlowOverlay.OrderSummary
+    }
+
+    fun launchUpiIntent(app: InstalledUpiApp, draft: OrderDraft) {
+        val uri = buildUpiPaymentUri(
+            upiId = paymentConfig.upiId.ifBlank { WhiteLabelConfig.UPI_ID },
+            merchantName = paymentConfig.merchantName.ifBlank { WhiteLabelConfig.UPI_PAYEE_NAME },
+            amountInr = draft.finalAmountInr,
+            orderCode = draft.orderCode,
+            note = draft.batch.classTag,
+        )
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
+                app.packageName?.let { setPackage(it) }
+            }
+            context.startActivity(intent)
+        }.onFailure {
+            viewModel.notify("${app.label} isn't installed — scan Dynamic UPI QR to complete payment")
+        }
+        overlay = BatchFlowOverlay.DynamicQr
+    }
+
+    fun showDemoSuccess(
+        itemId: String,
+        itemType: String,
+        itemTitle: String,
+        amountInr: Long,
+        refCode: String,
+    ) {
+        currentDraft = null
+        overlay = BatchFlowOverlay.PaymentSuccess(
+            itemId = itemId,
+            itemType = itemType,
+            itemTitle = itemTitle,
+            paymentId = "DEMO-$refCode",
+            amountInr = amountInr,
+            isDemo = true,
+        )
     }
 
     LaunchedEffect(viewModel) {
@@ -871,13 +1053,15 @@ private fun AuthenticatedAppShell(
                             subjectFolders = activeBatchFolders,
                             announcements = activeBatchAnnouncements,
                             paymentConfig = paymentConfig,
-                            isEnrolled = enrollments.any { it.itemId == currentOverlay.batch.id },
+                            isEnrolled = currentOverlay.batch.id in enrolledBatchIds,
+                            isBookmarked = currentOverlay.batch.id in bookmarkedIds,
                             isDemoEnrolling = isDemoEnrolling,
                             onBack = { overlay = null },
                             onOpenAnnouncements = {
                                 announcementsReturnOverlay = currentOverlay
                                 overlay = BatchFlowOverlay.Announcements(currentOverlay.batch.id)
                             },
+                            onToggleBookmark = { viewModel.toggleBatchBookmark(currentOverlay.batch) },
                             onOpenTerms = { viewModel.openLegal(LegalTopic.TERMS) },
                             onOpenDemoVideo = { video ->
                                 overlay = BatchFlowOverlay.DemoVideo(currentOverlay.batch, video)
@@ -886,9 +1070,16 @@ private fun AuthenticatedAppShell(
                                 if (!isDemoEnrolling) {
                                     isDemoEnrolling = true
                                     flowScope.launch {
+                                        val ref = UUID.randomUUID().toString().take(6).uppercase(Locale.US)
                                         batchRepo.demoEnrollBatch(currentOverlay.batch)
                                             .onSuccess {
-                                                viewModel.notify("Demo enrolled! Open Classes to explore lessons.")
+                                                showDemoSuccess(
+                                                    itemId = currentOverlay.batch.id,
+                                                    itemType = "COURSE",
+                                                    itemTitle = currentOverlay.batch.title,
+                                                    amountInr = currentOverlay.batch.salePriceInr,
+                                                    refCode = ref,
+                                                )
                                             }
                                             .onFailure { err ->
                                                 viewModel.notify(err.message ?: "Could not demo enroll.")
@@ -899,22 +1090,169 @@ private fun AuthenticatedAppShell(
                             },
                             onBuyNow = { startOrderDraft(currentOverlay.batch) },
                             onOpenClasses = {
-                                overlay = null
-                                viewModel.selectTab(AppTab.CLASSES)
+                                overlay = BatchFlowOverlay.BatchClassroom(currentOverlay.batch)
                             },
                         )
 
-                        is BatchFlowOverlay.BatchClassroom -> BatchClassroomScreen(
-                            batch = currentOverlay.batch,
-                            subjectFolders = activeBatchFolders,
-                            announcements = activeBatchAnnouncements,
-                            paymentConfig = paymentConfig,
-                            onBack = { overlay = null },
-                            onOpenAnnouncements = {
-                                announcementsReturnOverlay = currentOverlay
-                                overlay = BatchFlowOverlay.Announcements(currentOverlay.batch.id)
-                            },
-                        )
+                        is BatchFlowOverlay.BatchClassroom -> {
+                            val remoteCompleted = enrollments
+                                .firstOrNull { it.itemId == currentOverlay.batch.id }
+                                ?.completedLessonIds
+                                .orEmpty()
+                                .toSet()
+                            val mergedCompleted = optimisticCompletedByBatch[currentOverlay.batch.id] ?: remoteCompleted
+                            val latestResume = remember(resumeEntries, currentOverlay.batch.id) {
+                                resumeEntries.values
+                                    .filter { it.batchId == currentOverlay.batch.id && !it.isCompleted && it.positionSeconds >= 5 }
+                                    .maxByOrNull { it.updatedAtMillis }
+                            }
+                            BatchClassroomScreen(
+                                batch = currentOverlay.batch,
+                                subjects = activeClassroomSubjects,
+                                liveSessions = activeLiveSessions,
+                                announcements = activeBatchAnnouncements,
+                                paymentConfig = paymentConfig,
+                                completedLectureIds = mergedCompleted,
+                                continueWatchingEntry = latestResume,
+                                isLoadingSubjects = isClassroomSubjectsLoading,
+                                isLoadingLive = isClassroomLiveLoading,
+                                hasUnreadAnnouncements = hasUnreadAnnouncements,
+                                onBack = { overlay = null },
+                                onOpenAnnouncements = {
+                                    announcementsReturnOverlay = currentOverlay
+                                    overlay = BatchFlowOverlay.Announcements(currentOverlay.batch.id)
+                                },
+                                onOpenSubject = { subject ->
+                                    overlay = BatchFlowOverlay.SubjectSyllabus(currentOverlay.batch, subject)
+                                },
+                                onResumeLecture = { entry ->
+                                    flowScope.launch {
+                                        val resolved = classroomRepo.findLectureByResumeEntry(entry, activeBatchFolders)
+                                        if (resolved != null) {
+                                            overlay = BatchFlowOverlay.ClassroomPlayer(
+                                                batch = currentOverlay.batch,
+                                                lecture = resolved.first,
+                                                playlist = resolved.second,
+                                                returnToSubject = activeClassroomSubjects.firstOrNull { it.id == entry.subjectId },
+                                            )
+                                        } else {
+                                            viewModel.notify("Open the subject folder to start this lecture.")
+                                        }
+                                    }
+                                },
+                                onJoinLiveSession = { session ->
+                                    val liveLec = session.asLectureNode()
+                                    overlay = BatchFlowOverlay.ClassroomPlayer(
+                                        batch = currentOverlay.batch,
+                                        lecture = liveLec,
+                                        playlist = listOf(liveLec),
+                                        returnToSubject = null,
+                                    )
+                                },
+                                onNotify = { msg -> viewModel.notify(msg) },
+                            )
+                        }
+
+                        is BatchFlowOverlay.SubjectSyllabus -> {
+                            val remoteCompleted = enrollments
+                                .firstOrNull { it.itemId == currentOverlay.batch.id }
+                                ?.completedLessonIds
+                                .orEmpty()
+                                .toSet()
+                            val mergedCompleted = optimisticCompletedByBatch[currentOverlay.batch.id] ?: remoteCompleted
+                            val totalBatchLectures = activeClassroomSubjects.sumOf { it.lectureCount }.coerceAtLeast(1)
+
+                            fun updateCompletion(lecture: LectureNode, complete: Boolean) {
+                                val nextSet = if (complete) mergedCompleted + lecture.id else mergedCompleted - lecture.id
+                                optimisticCompletedByBatch = optimisticCompletedByBatch + (currentOverlay.batch.id to nextSet)
+                                flowScope.launch {
+                                    resumeStore.saveProgress(
+                                        lecture = lecture,
+                                        positionSeconds = resumeEntries[lecture.id]?.positionSeconds ?: 0,
+                                        durationSeconds = resumeEntries[lecture.id]?.durationSeconds ?: lecture.durationSeconds,
+                                        isCompleted = complete,
+                                    )
+                                    classroomRepo.syncLectureCompletion(
+                                        batch = currentOverlay.batch,
+                                        lectureId = lecture.id,
+                                        completedIds = nextSet,
+                                        totalLecturesCount = totalBatchLectures,
+                                    )
+                                }
+                            }
+
+                            SubjectSyllabusScreen(
+                                batch = currentOverlay.batch,
+                                subject = currentOverlay.subject,
+                                legacyFolders = activeBatchFolders,
+                                classroomRepo = classroomRepo,
+                                completedLectureIds = mergedCompleted,
+                                resumeMap = resumeEntries,
+                                downloadedPdfIds = downloadedPdfIds,
+                                onBack = { overlay = BatchFlowOverlay.BatchClassroom(currentOverlay.batch) },
+                                onPlayLecture = { lecture, playlist ->
+                                    overlay = BatchFlowOverlay.ClassroomPlayer(
+                                        batch = currentOverlay.batch,
+                                        lecture = lecture,
+                                        playlist = playlist,
+                                        returnToSubject = currentOverlay.subject,
+                                    )
+                                },
+                                onToggleComplete = ::updateCompletion,
+                                onPdfDownloaded = { url, id ->
+                                    flowScope.launch { resumeStore.markDownloadedPdf(url, id) }
+                                },
+                                onNotify = { msg -> viewModel.notify(msg) },
+                            )
+                        }
+
+                        is BatchFlowOverlay.ClassroomPlayer -> {
+                            val remoteCompleted = enrollments
+                                .firstOrNull { it.itemId == currentOverlay.batch.id }
+                                ?.completedLessonIds
+                                .orEmpty()
+                                .toSet()
+                            val mergedCompleted = optimisticCompletedByBatch[currentOverlay.batch.id] ?: remoteCompleted
+                            val totalBatchLectures = activeClassroomSubjects.sumOf { it.lectureCount }.coerceAtLeast(1)
+
+                            ClassroomVideoPlayerScreen(
+                                batch = currentOverlay.batch,
+                                initialLecture = currentOverlay.lecture,
+                                playlist = currentOverlay.playlist,
+                                completedLectureIds = mergedCompleted,
+                                resumeMap = resumeEntries,
+                                downloadedPdfIds = downloadedPdfIds,
+                                onBack = {
+                                    val sub = currentOverlay.returnToSubject
+                                    overlay = if (sub != null) {
+                                        BatchFlowOverlay.SubjectSyllabus(currentOverlay.batch, sub)
+                                    } else {
+                                        BatchFlowOverlay.BatchClassroom(currentOverlay.batch)
+                                    }
+                                },
+                                onSaveResume = { lec, pos, dur, forceComplete ->
+                                    flowScope.launch {
+                                        resumeStore.saveProgress(lec, pos, dur, forceComplete)
+                                    }
+                                },
+                                onToggleComplete = { lec, complete ->
+                                    val nextSet = if (complete) mergedCompleted + lec.id else mergedCompleted - lec.id
+                                    optimisticCompletedByBatch = optimisticCompletedByBatch + (currentOverlay.batch.id to nextSet)
+                                    flowScope.launch {
+                                        classroomRepo.syncLectureCompletion(
+                                            batch = currentOverlay.batch,
+                                            lectureId = lec.id,
+                                            completedIds = nextSet,
+                                            totalLecturesCount = totalBatchLectures,
+                                        )
+                                    }
+                                },
+                                onPdfDownloaded = { url, id ->
+                                    flowScope.launch { resumeStore.markDownloadedPdf(url, id) }
+                                },
+                                onNotify = { msg -> viewModel.notify(msg) },
+                            )
+                        }
 
                         is BatchFlowOverlay.DemoVideo -> DemoVideoPlayerScreen(
                             batch = currentOverlay.batch,
@@ -930,6 +1268,17 @@ private fun AuthenticatedAppShell(
 
                         is BatchFlowOverlay.Announcements -> AnnouncementsScreen(
                             announcements = if (currentOverlay.batchId != null) activeBatchAnnouncements else allAnnouncements,
+                            readIds = readAnnouncementIds,
+                            isLoading = isAnnouncementsLoading && allAnnouncements.isEmpty(),
+                            onMarkRead = { id ->
+                                flowScope.launch { announcementReadPrefs.markRead(id) }
+                            },
+                            onMarkAllRead = { ids ->
+                                flowScope.launch {
+                                    announcementReadPrefs.markAllRead(ids)
+                                    viewModel.notify("All announcements marked as read")
+                                }
+                            },
                             onBack = {
                                 val returnTarget = announcementsReturnOverlay
                                 announcementsReturnOverlay = null
@@ -951,13 +1300,53 @@ private fun AuthenticatedAppShell(
                             }
                             OrderSummaryScreen(
                                 draft = activeDraft,
+                                isRazorpayEnabled = WhiteLabelConfig.ENABLE_RAZORPAY,
                                 isRazorpayReady = razorpayService.isConfigured(paymentConfig),
                                 hasKeyId = razorpayService.resolveKeyId(paymentConfig).startsWith("rzp_"),
                                 resolvedBackendHost = resolvedBackendHost,
                                 isStartingRazorpay = isStartingRazorpay,
                                 isWakingServer = isWakingServer,
                                 serverStatus = serverStatus,
-                                onRetryServerCheck = { flowScope.launch { pingPaymentServer() } },
+                                isDemoEnabled = WhiteLabelConfig.ENABLE_DEMO_ENROLL,
+                                isDemoPaying = isDemoPaying,
+                                onDemoPay = {
+                                    if (!isDemoPaying) {
+                                        isDemoPaying = true
+                                        flowScope.launch {
+                                            val result = if (activeDraft.itemType == "NOTE") {
+                                                val note = standaloneNotes.firstOrNull { it.id == activeDraft.batch.id }
+                                                    ?: StandaloneNote(
+                                                        id = activeDraft.batch.id,
+                                                        title = activeDraft.batch.title,
+                                                        mrpInr = activeDraft.batch.mrpInr,
+                                                        priceInr = activeDraft.batch.salePriceInr,
+                                                    )
+                                                batchRepo.demoEnrollNote(note)
+                                            } else {
+                                                batchRepo.demoEnrollBatch(activeDraft.batch)
+                                            }
+                                            result
+                                                .onSuccess {
+                                                    showDemoSuccess(
+                                                        itemId = activeDraft.batch.id,
+                                                        itemType = activeDraft.itemType,
+                                                        itemTitle = activeDraft.batch.title,
+                                                        amountInr = activeDraft.finalAmountInr,
+                                                        refCode = activeDraft.orderCode,
+                                                    )
+                                                }
+                                                .onFailure { err ->
+                                                    viewModel.notify(err.message ?: "Could not complete demo unlock.")
+                                                }
+                                            isDemoPaying = false
+                                        }
+                                    }
+                                },
+                                onRetryServerCheck = {
+                                    if (WhiteLabelConfig.ENABLE_RAZORPAY) {
+                                        flowScope.launch { pingPaymentServer() }
+                                    }
+                                },
                                 onBack = {
                                     overlay = if (activeDraft.itemType == "NOTE") {
                                         null
@@ -975,7 +1364,16 @@ private fun AuthenticatedAppShell(
                                     viewModel.notify("Coupon removed")
                                 },
                                 onOpenTerms = { viewModel.openLegal(LegalTopic.TERMS) },
-                                onProceedToBuy = { startRazorpayCheckout(activeDraft) },
+                                onProceedToBuy = {
+                                    // Razorpay is temporarily paused — re-enable by setting WhiteLabelConfig.ENABLE_RAZORPAY = true
+                                    // and uncommenting startRazorpayCheckout(activeDraft) below:
+                                    if (WhiteLabelConfig.ENABLE_RAZORPAY) {
+                                        // startRazorpayCheckout(activeDraft)
+                                        startRazorpayCheckout(activeDraft)
+                                    } else {
+                                        showUpiSheet = true
+                                    }
+                                },
                             )
                         } else {
                             overlay = null
@@ -1007,11 +1405,51 @@ private fun AuthenticatedAppShell(
                             overlay = null
                         }
 
+                        BatchFlowOverlay.PaymentMethods -> if (activeDraft != null) {
+                            PaymentMethodsScreen(
+                                draft = activeDraft,
+                                paymentConfig = paymentConfig,
+                                installedApps = installedUpiApps,
+                                onBack = { overlay = BatchFlowOverlay.OrderSummary },
+                                onOpenQr = { overlay = BatchFlowOverlay.DynamicQr },
+                                onLaunchInstalledApp = { app -> launchUpiIntent(app, activeDraft) },
+                                onOpenTerms = { viewModel.openLegal(LegalTopic.TERMS) },
+                            )
+                        } else {
+                            overlay = null
+                        }
+
+                        BatchFlowOverlay.DynamicQr -> if (activeDraft != null) {
+                            DynamicUpiQrScreen(
+                                draft = activeDraft,
+                                paymentConfig = paymentConfig,
+                                onSubmitUtr = { utr ->
+                                    batchRepo.submitUpiOrder(
+                                        draft = activeDraft,
+                                        userProfile = profile,
+                                        upiIdUsed = paymentConfig.upiId.ifBlank { WhiteLabelConfig.UPI_ID },
+                                        utrNumber = utr,
+                                    )
+                                },
+                                onCopyMessage = viewModel::notify,
+                                onDoneToClasses = {
+                                    overlay = null
+                                    currentDraft = null
+                                    viewModel.selectTab(AppTab.CLASSES)
+                                },
+                                onBack = { overlay = BatchFlowOverlay.OrderSummary },
+                                onOpenTerms = { viewModel.openLegal(LegalTopic.TERMS) },
+                            )
+                        } else {
+                            overlay = null
+                        }
+
                         is BatchFlowOverlay.PaymentSuccess -> PaymentSuccessScreen(
                             itemType = currentOverlay.itemType,
                             itemTitle = currentOverlay.itemTitle,
                             paymentId = currentOverlay.paymentId,
                             amountInr = currentOverlay.amountInr,
+                            isDemo = currentOverlay.isDemo,
                             onOpenContent = {
                                 if (currentOverlay.itemType.equals("NOTE", ignoreCase = true)) {
                                     val note = standaloneNotes.firstOrNull { it.id == currentOverlay.itemId }
@@ -1036,12 +1474,35 @@ private fun AuthenticatedAppShell(
                                 viewModel.selectTab(AppTab.PROFILE)
                             },
                             onCopiedPaymentId = {
-                                viewModel.notify("Razorpay Payment ID copied")
+                                viewModel.notify(
+                                    if (currentOverlay.isDemo) "Demo Reference ID copied"
+                                    else "Razorpay Payment ID copied"
+                                )
                             },
                         )
                     }
                 }
             }
+        }
+
+        if (showUpiSheet && activeDraft != null) {
+            PayWithUpiBottomSheet(
+                draft = activeDraft,
+                installedApps = installedUpiApps,
+                onSelectInstalledApp = { app ->
+                    showUpiSheet = false
+                    launchUpiIntent(app, activeDraft)
+                },
+                onSelectQr = {
+                    showUpiSheet = false
+                    overlay = BatchFlowOverlay.DynamicQr
+                },
+                onViewOtherOptions = {
+                    showUpiSheet = false
+                    overlay = BatchFlowOverlay.PaymentMethods
+                },
+                onDismiss = { showUpiSheet = false },
+            )
         }
 
         activeLegalTopic?.let { topic ->
@@ -1131,42 +1592,100 @@ private fun AuthenticatedAppShell(
             ) {
                 Crossfade(targetState = selectedTab, label = "tab_crossfade") { tab ->
                     when (tab) {
-                        AppTab.HOME -> HomeScreen(
-                            displayName = profile?.displayName?.ifBlank { displayName } ?: displayName,
-                            streakDays = profile?.streakDays ?: 1L,
-                            selectedGoalLabel = profile?.selectedGoalLabel?.takeIf { it.isNotBlank() } ?: selectedGoalLabel,
-                            batches = batches,
-                            enrollments = enrollments,
-                            hasUnreadAnnouncements = allAnnouncements.isNotEmpty(),
-                            onOpenMenu = { flowScope.launch { drawerState.open() } },
-                            onOpenAnnouncements = { overlay = BatchFlowOverlay.Announcements(null) },
-                            onChangeGoal = onChangeGoal,
-                            onExploreBatches = { viewModel.selectTab(AppTab.COURSES) },
-                            onExploreNotes = { viewModel.selectTab(AppTab.NOTES) },
-                            onOpenClasses = { viewModel.selectTab(AppTab.CLASSES) },
-                            onOpenBatchDetail = { batch -> overlay = BatchFlowOverlay.BatchDetail(batch) },
-                            onOpenLegal = viewModel::openLegal,
-                        )
+                        AppTab.HOME -> {
+                            val homeContinueEntry = remember(resumeEntries, enrolledBatchIds) {
+                                resumeEntries.values
+                                    .filter { it.batchId in enrolledBatchIds && !it.isCompleted && it.positionSeconds >= 5 }
+                                    .maxByOrNull { it.updatedAtMillis }
+                            }
+                            HomeScreen(
+                                displayName = profile?.displayName?.ifBlank { displayName } ?: displayName,
+                                streakDays = profile?.streakDays ?: 1L,
+                                lastActiveDateIst = profile?.lastActiveDateIst,
+                                selectedGoalLabel = profile?.selectedGoalLabel?.takeIf { it.isNotBlank() } ?: selectedGoalLabel,
+                                batches = batches,
+                                enrollments = enrollments,
+                                savedCount = bookmarks.size,
+                                enrolledBatchIds = enrolledBatchIds,
+                                bookmarkedIds = bookmarkedIds,
+                                isBatchesLoading = isBatchesLoading,
+                                hasUnreadAnnouncements = hasUnreadAnnouncements || (homeLiveSession?.second?.isLiveNow == true),
+                                featuredLiveSession = homeLiveSession,
+                                continueWatchingEntry = homeContinueEntry,
+                                onOpenMenu = { flowScope.launch { drawerState.open() } },
+                                onOpenAnnouncements = { overlay = BatchFlowOverlay.Announcements(null) },
+                                onChangeGoal = onChangeGoal,
+                                onExploreBatches = { viewModel.selectTab(AppTab.COURSES) },
+                                onExploreNotes = { viewModel.selectTab(AppTab.NOTES) },
+                                onOpenClasses = {
+                                    classroomInitialTab = 0
+                                    viewModel.selectTab(AppTab.CLASSES)
+                                },
+                                onOpenSaved = {
+                                    classroomInitialTab = 3
+                                    viewModel.selectTab(AppTab.CLASSES)
+                                },
+                                onOpenBatchDetail = { batch -> overlay = BatchFlowOverlay.BatchDetail(batch) },
+                                onEnterClassroom = { batch -> overlay = BatchFlowOverlay.BatchClassroom(batch) },
+                                onJoinLiveSession = { batch, session ->
+                                    val liveLec = session.asLectureNode()
+                                    overlay = BatchFlowOverlay.ClassroomPlayer(
+                                        batch = batch,
+                                        lecture = liveLec,
+                                        playlist = listOf(liveLec),
+                                        returnToSubject = null,
+                                    )
+                                },
+                                onResumeLecture = { entry ->
+                                    val batch = batches.firstOrNull { it.id == entry.batchId }
+                                    if (batch != null) {
+                                        flowScope.launch {
+                                            val legacy = batchRepo.loadBatchChapters(batch.id)
+                                            activeBatchFolders = legacy
+                                            activeClassroomSubjects = classroomRepo.loadSubjects(batch.id, legacy)
+                                            val resolved = classroomRepo.findLectureByResumeEntry(entry, legacy)
+                                            if (resolved != null) {
+                                                overlay = BatchFlowOverlay.ClassroomPlayer(
+                                                    batch = batch,
+                                                    lecture = resolved.first,
+                                                    playlist = resolved.second,
+                                                    returnToSubject = activeClassroomSubjects.firstOrNull { it.id == entry.subjectId },
+                                                )
+                                            } else {
+                                                overlay = BatchFlowOverlay.BatchClassroom(batch)
+                                            }
+                                        }
+                                    }
+                                },
+                                onToggleBatchBookmark = viewModel::toggleBatchBookmark,
+                                onOpenLegal = viewModel::openLegal,
+                            )
+                        }
 
                         AppTab.COURSES -> BatchesFeedScreen(
                             batches = batches,
                             isLoading = isBatchesLoading,
                             selectedGoalLabel = profile?.selectedGoalLabel?.takeIf { it.isNotBlank() } ?: selectedGoalLabel,
                             searchQuery = batchSearch,
+                            enrolledBatchIds = enrolledBatchIds,
+                            bookmarkedIds = bookmarkedIds,
+                            hasUnreadAnnouncements = hasUnreadAnnouncements,
                             onSearchChange = { batchSearch = it },
                             onChangeGoal = onChangeGoal,
                             onOpenAnnouncements = { overlay = BatchFlowOverlay.Announcements(null) },
                             onOpenNotesTab = { viewModel.selectTab(AppTab.NOTES) },
-                            onOpenClassesTab = { viewModel.selectTab(AppTab.CLASSES) },
+                            onOpenClassesTab = {
+                                classroomInitialTab = 0
+                                viewModel.selectTab(AppTab.CLASSES)
+                            },
                             onOpenMenu = { flowScope.launch { drawerState.open() } },
                             onBatchClick = { batch -> overlay = BatchFlowOverlay.BatchDetail(batch) },
                             onBuyNowClick = { batch -> startOrderDraft(batch) },
+                            onEnterClassroom = { batch -> overlay = BatchFlowOverlay.BatchClassroom(batch) },
+                            onToggleBookmark = viewModel::toggleBatchBookmark,
                         )
 
                         AppTab.NOTES -> {
-                            val ownedNoteIds = remember(enrollments) {
-                                enrollments.filter { it.itemType == "NOTE" }.map { it.itemId }.toSet()
-                            }
                             NotesStoreScreen(
                                 allNotes = standaloneNotes,
                                 selectedSubject = selectedNoteSubject,
@@ -1174,8 +1693,9 @@ private fun AuthenticatedAppShell(
                                 searchQuery = noteSearch,
                                 bookmarkedIds = bookmarkedIds,
                                 ownedNoteIds = ownedNoteIds,
+                                isLoading = isNotesLoading,
                                 demoBuyingNoteId = demoBuyingNoteId,
-                                hasUnreadAnnouncements = allAnnouncements.isNotEmpty(),
+                                hasUnreadAnnouncements = hasUnreadAnnouncements,
                                 onOpenMenu = { flowScope.launch { drawerState.open() } },
                                 onOpenAnnouncements = {
                                     announcementsReturnOverlay = null
@@ -1191,9 +1711,16 @@ private fun AuthenticatedAppShell(
                                     if (demoBuyingNoteId == null) {
                                         demoBuyingNoteId = note.id
                                         flowScope.launch {
+                                            val ref = UUID.randomUUID().toString().take(6).uppercase(Locale.US)
                                             batchRepo.demoEnrollNote(note)
                                                 .onSuccess {
-                                                    viewModel.notify("Demo purchased! Open Classroom → Notes to read anytime.")
+                                                    showDemoSuccess(
+                                                        itemId = note.id,
+                                                        itemType = "NOTE",
+                                                        itemTitle = note.title,
+                                                        amountInr = note.priceInr,
+                                                        refCode = ref,
+                                                    )
                                                 }
                                                 .onFailure { err ->
                                                     viewModel.notify(err.message ?: "Could not demo purchase note.")
@@ -1216,7 +1743,10 @@ private fun AuthenticatedAppShell(
                             notes = standaloneNotes,
                             enrollments = enrollments,
                             orders = orders,
-                            hasUnreadAnnouncements = allAnnouncements.isNotEmpty(),
+                            bookmarks = bookmarks,
+                            isLoading = isBatchesLoading || enrollmentsState is UiState.Loading,
+                            initialTabIndex = classroomInitialTab,
+                            hasUnreadAnnouncements = hasUnreadAnnouncements,
                             onOpenMenu = { flowScope.launch { drawerState.open() } },
                             onOpenAnnouncements = {
                                 announcementsReturnOverlay = null
@@ -1226,6 +1756,9 @@ private fun AuthenticatedAppShell(
                             onBrowseNotes = { viewModel.selectTab(AppTab.NOTES) },
                             onEnterBatchClassroom = { batch -> overlay = BatchFlowOverlay.BatchClassroom(batch) },
                             onOpenOwnedNote = { note -> overlay = BatchFlowOverlay.NoteReader(note) },
+                            onOpenBatchDetail = { batch -> overlay = BatchFlowOverlay.BatchDetail(batch) },
+                            onOpenNoteBuy = { note -> startNoteOrderDraft(note) },
+                            onRemoveBookmark = viewModel::removeBookmarkById,
                         )
 
                         AppTab.PROFILE -> ProfileScreen(
@@ -1240,7 +1773,7 @@ private fun AuthenticatedAppShell(
                             paymentConfig = paymentConfig,
                             pendingPayment = pendingPayment,
                             isVerifyingPending = isVerifyingPending,
-                            hasUnreadAnnouncements = allAnnouncements.isNotEmpty(),
+                            hasUnreadAnnouncements = hasUnreadAnnouncements,
                             isDarkTheme = isDarkTheme,
                             onOpenMenu = { flowScope.launch { drawerState.open() } },
                             onOpenAnnouncements = {
@@ -1270,6 +1803,9 @@ private fun AuthenticatedAppShell(
                 SlimBottomNavigationBar(
                     selectedTab = selectedTab,
                     onSelectTab = { tab ->
+                        if (tab == AppTab.CLASSES && selectedTab != AppTab.CLASSES) {
+                            classroomInitialTab = 0
+                        }
                         bottomBarOffsetPx = 0f
                         viewModel.selectTab(tab)
                     },

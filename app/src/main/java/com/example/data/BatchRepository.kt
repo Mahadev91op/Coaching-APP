@@ -3,16 +3,25 @@ package com.example.data
 import android.content.Context
 import com.example.R
 import com.google.firebase.Firebase
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 data class BatchBundle(
     val batches: List<BatchItem>,
@@ -273,18 +282,123 @@ class BatchRepository(private val context: Context) {
         return matchingSeed.ifEmpty { seed.filter { it.batchId == "jeet_bihar_12_arts" } }
     }
 
+    fun observeAnnouncements(): Flow<List<AnnouncementItem>> =
+        db.collection("announcements")
+            .snapshots()
+            .map { snap ->
+                val now = System.currentTimeMillis()
+                snap.documents
+                    .mapNotNull(::parseAnnouncementDocument)
+                    .filter { it.message.isNotBlank() && !it.isExpired(now) }
+                    .sortedWith(
+                        compareByDescending<AnnouncementItem> { it.isPinned }
+                            .thenByDescending { it.priorityRank }
+                            .thenByDescending { it.createdAtMillis }
+                    )
+            }
+            .catch { error ->
+                if (error is CancellationException) throw error
+                emit(emptyList())
+            }
+
     suspend fun loadAnnouncements(batchId: String? = null): List<AnnouncementItem> {
-        val seed = loadSeedBundle().announcements
+        val now = System.currentTimeMillis()
         val all = try {
             val snap = db.collection("announcements").get().await()
-            snap.toObjects(AnnouncementItem::class.java).filter { it.message.isNotBlank() }.ifEmpty { seed }
+            snap.documents
+                .mapNotNull(::parseAnnouncementDocument)
+                .filter { it.message.isNotBlank() && !it.isExpired(now) }
+                .sortedWith(
+                    compareByDescending<AnnouncementItem> { it.isPinned }
+                        .thenByDescending { it.priorityRank }
+                        .thenByDescending { it.createdAtMillis }
+                )
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            seed
+            emptyList()
         }
         if (batchId.isNullOrBlank()) return all
-        return all.filter { it.batchId == batchId || it.batchId == "all" }.ifEmpty { all }
+        return all.filter { it.batchId == batchId || it.batchId.equals("all", ignoreCase = true) }
+    }
+
+    private fun parseAnnouncementDocument(doc: DocumentSnapshot): AnnouncementItem? {
+        val data = doc.data ?: return null
+        val message = (data["message"] as? String)?.trim()
+            ?: (data["body"] as? String)?.trim()
+            ?: ""
+        if (message.isBlank()) return null
+        val createdAtMillis = parseFlexibleEpochMillis(data["createdAt"])
+            ?: parseFlexibleEpochMillis(data["postedAt"])
+            ?: 0L
+        val expiresAtMillis = parseFlexibleEpochMillis(data["expiresAt"])
+            ?: parseFlexibleEpochMillis(data["validUntil"])
+            ?: parseFlexibleEpochMillis(data["deleteAt"])
+            ?: 0L
+        val isActive = (data["isActive"] as? Boolean) ?: (data["isEnabled"] as? Boolean) ?: true
+        val isPinned = (data["isPinned"] as? Boolean) ?: (data["pinned"] as? Boolean) ?: false
+        return AnnouncementItem(
+            id = doc.id,
+            batchId = (data["batchId"] as? String)?.trim().orEmpty().ifBlank { "all" },
+            authorName = (data["authorName"] as? String)?.trim().orEmpty().ifBlank { "DevSam Academy" },
+            title = (data["title"] as? String)?.trim().orEmpty(),
+            message = message,
+            category = (data["category"] as? String)?.trim().orEmpty().ifBlank { "Updates" },
+            priority = (data["priority"] as? String)?.trim().orEmpty().ifBlank { "NORMAL" },
+            isPinned = isPinned,
+            liveLink = (data["liveLink"] as? String)?.trim().orEmpty(),
+            ctaLabel = (data["ctaLabel"] as? String)?.trim().orEmpty(),
+            bannerUrl = (data["bannerUrl"] as? String)?.trim().orEmpty(),
+            postedLabel = (data["postedLabel"] as? String)?.trim().orEmpty(),
+            targetAudience = (data["targetAudience"] as? String)?.trim().orEmpty().ifBlank { "All Students" },
+            createdAtMillis = createdAtMillis,
+            expiresAtMillis = expiresAtMillis,
+            isActive = isActive,
+        )
+    }
+
+    private fun parseFlexibleEpochMillis(raw: Any?): Long? {
+        if (raw == null) return null
+        return when (raw) {
+            is Timestamp -> raw.toDate().time
+            is Date -> raw.time
+            is Number -> {
+                val value = raw.toLong()
+                when {
+                    value <= 0L -> null
+                    value < 1_000_000_000_000L -> value * 1000L // seconds -> millis
+                    else -> value
+                }
+            }
+            is String -> {
+                val trimmed = raw.trim()
+                if (trimmed.isBlank()) return null
+                trimmed.toLongOrNull()?.let { n ->
+                    return if (n < 1_000_000_000_000L) n * 1000L else n
+                }
+                val patterns = listOf(
+                    "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+                    "yyyy-MM-dd'T'HH:mm:ssXXX",
+                    "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                    "yyyy-MM-dd'T'HH:mm:ss",
+                    "yyyy-MM-dd'T'HH:mm",
+                    "yyyy-MM-dd HH:mm:ss",
+                    "yyyy-MM-dd",
+                )
+                for (pattern in patterns) {
+                    val parsed = runCatching {
+                        SimpleDateFormat(pattern, Locale.US).apply {
+                            isLenient = false
+                            timeZone = if (pattern.endsWith("'Z'")) TimeZone.getTimeZone("UTC")
+                            else IstStreakCalculator.istTimeZone()
+                        }.parse(trimmed)?.time
+                    }.getOrNull()
+                    if (parsed != null) return parsed
+                }
+                null
+            }
+            else -> null
+        }
     }
 
     suspend fun loadCoupons(): List<CouponItem> {
@@ -491,6 +605,76 @@ class BatchRepository(private val context: Context) {
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, docRef.path)
             Result.failure(e)
+        }
+    }
+
+    /**
+     * Submits a manual UPI order with 12-digit UTR for Admin verification.
+     * Strictly uses status = "PENDING_VERIFICATION" (never self-approves real orders).
+     */
+    suspend fun submitUpiOrder(
+        draft: OrderDraft,
+        userProfile: UserProfile?,
+        upiIdUsed: String,
+        utrNumber: String,
+    ): Result<SubmittedOrderReceipt> {
+        val user = auth.currentUser
+            ?: return Result.failure(IllegalStateException("Please sign in with Google first."))
+        val cleanUtr = utrNumber.trim().uppercase(Locale.US)
+        if (cleanUtr.length < 6 || cleanUtr.length > 40 || !cleanUtr.matches(Regex("^[A-Z0-9_\\-]+$"))) {
+            return Result.failure(IllegalArgumentException("Enter a valid UTR / Transaction ID (6–40 letters or digits)."))
+        }
+
+        val orderRef = db.collection("orders").document()
+        val resolvedName = userProfile?.displayName?.takeIf { it.isNotBlank() }
+            ?: user.displayName?.takeIf { it.isNotBlank() }
+            ?: "Student"
+        val resolvedEmail = userProfile?.email?.takeIf { it.isNotBlank() }
+            ?: user.email?.takeIf { it.isNotBlank() }
+            ?: "student@devsamacademy.in"
+
+        val payload = hashMapOf<String, Any>(
+            "userId" to user.uid,
+            "userName" to resolvedName.take(100),
+            "userEmail" to resolvedEmail.take(120),
+            "itemId" to draft.batch.id.ifBlank { "item" }.take(128),
+            "itemType" to if (draft.itemType == "NOTE") "NOTE" else "COURSE",
+            "itemTitle" to draft.batch.title.take(160),
+            "mrpInr" to draft.batch.mrpInr.coerceAtLeast(0L),
+            "salePriceInr" to draft.batch.salePriceInr.coerceAtLeast(0L),
+            "discountInr" to draft.couponDiscountInr.coerceAtLeast(0L),
+            "finalAmountInr" to draft.finalAmountInr.coerceAtLeast(0L),
+            "orderCode" to draft.orderCode.take(32),
+            "upiIdUsed" to upiIdUsed.trim().take(120),
+            "paymentMethod" to "UPI_MANUAL",
+            "utrNumber" to cleanUtr,
+            "status" to "PENDING_VERIFICATION",
+            "createdAt" to FieldValue.serverTimestamp(),
+        )
+        draft.appliedCouponCode?.trim()?.uppercase(Locale.US)?.takeIf { it.isNotBlank() }?.let {
+            payload["couponCode"] = it.take(32)
+        }
+        if (draft.batch.bannerUrl.isNotBlank()) {
+            payload["batchBannerUrl"] = draft.batch.bannerUrl.take(500)
+        }
+
+        return try {
+            orderRef.set(payload).await()
+            Result.success(
+                SubmittedOrderReceipt(
+                    orderId = orderRef.id,
+                    orderCode = draft.orderCode,
+                    batchTitle = draft.batch.title,
+                    finalAmountInr = draft.finalAmountInr,
+                    utrNumber = cleanUtr,
+                    status = "PENDING_VERIFICATION",
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, orderRef.path)
+            Result.failure(IllegalArgumentException(e.message ?: "Could not submit UPI order. Please try again."))
         }
     }
 

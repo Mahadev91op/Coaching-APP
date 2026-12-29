@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.AlertDialog
@@ -110,9 +112,11 @@ fun BatchDetailScreen(
     announcements: List<AnnouncementItem>,
     paymentConfig: PaymentConfig,
     isEnrolled: Boolean,
+    isBookmarked: Boolean = false,
     isDemoEnrolling: Boolean = false,
     onBack: () -> Unit,
     onOpenAnnouncements: () -> Unit,
+    onToggleBookmark: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
     onOpenDemoVideo: (BatchDemoVideo) -> Unit = {},
     onDemoEnroll: () -> Unit = {},
@@ -184,6 +188,16 @@ fun BatchDetailScreen(
                             WhatsAppBrandIcon(size = 26.dp)
                         }
                         IconButton(
+                            onClick = onToggleBookmark,
+                            modifier = Modifier.testTag("batch_detail_bookmark"),
+                        ) {
+                            Icon(
+                                imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                                contentDescription = if (isBookmarked) "Remove batch from saved" else "Save batch",
+                                tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        IconButton(
                             onClick = onOpenAnnouncements,
                             modifier = Modifier.testTag("batch_detail_bell"),
                         ) {
@@ -242,37 +256,51 @@ fun BatchDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        if (isEnrolled) {
                             Text(
-                                text = "₹${batch.salePriceInr}",
-                                fontSize = 21.sp,
+                                text = "ENROLLED",
+                                style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = ApexTheme.colors.success,
                             )
-                            if (batch.mrpInr > batch.salePriceInr) {
-                                Text(
-                                    text = "₹${batch.mrpInr}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ApexTheme.colors.mutedText,
-                                    textDecoration = TextDecoration.LineThrough,
-                                )
-                            }
-                        }
-                        if (batch.discountPercent > 0) {
-                            Surface(
-                                color = ApexTheme.colors.successSoft,
-                                shape = RoundedCornerShape(6.dp),
+                            Text(
+                                text = "Ready in Classroom",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ApexTheme.colors.mutedText,
+                            )
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = "${batch.discountPercent}% OFF",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = "₹${batch.salePriceInr}",
+                                    fontSize = 21.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = ApexTheme.colors.success,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
+                                if (batch.mrpInr > batch.salePriceInr) {
+                                    Text(
+                                        text = "₹${batch.mrpInr}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ApexTheme.colors.mutedText,
+                                        textDecoration = TextDecoration.LineThrough,
+                                    )
+                                }
+                            }
+                            if (batch.discountPercent > 0) {
+                                Surface(
+                                    color = ApexTheme.colors.successSoft,
+                                    shape = RoundedCornerShape(6.dp),
+                                ) {
+                                    Text(
+                                        text = "${batch.discountPercent}% OFF",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = ApexTheme.colors.success,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -285,7 +313,7 @@ fun BatchDetailScreen(
                             border = BorderStroke(1.5.dp, ApexTheme.colors.success),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier
-                                .height(46.dp)
+                                .height(48.dp)
                                 .padding(end = 8.dp)
                                 .testTag("batch_detail_demo_enroll"),
                         ) {
@@ -303,15 +331,15 @@ fun BatchDetailScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isEnrolled) ApexTheme.colors.success else MaterialTheme.colorScheme.primary,
-                            contentColor = LightCanvas,
+                            contentColor = ApexTheme.colors.cardSurface,
                         ),
-                        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                         modifier = Modifier
-                            .height(46.dp)
+                            .height(48.dp)
                             .testTag("batch_detail_primary_cta"),
                     ) {
                         Text(
-                            text = if (isEnrolled) "OPEN CLASSES" else "BUY NOW",
+                            text = if (isEnrolled) "ENTER CLASSROOM" else "BUY NOW",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
                         )
@@ -349,7 +377,7 @@ fun BatchDetailScreen(
                     batch = batch,
                     isEnrolled = isEnrolled,
                     onLockedClick = { lockedPromptTitle = it },
-                    onStartTest = { onBuyNow() },
+                    onStartTest = { if (isEnrolled) onOpenClasses() else onBuyNow() },
                 )
                 else -> CommunityTabContent(
                     announcements = announcements,
@@ -478,17 +506,17 @@ fun BatchDetailScreen(
                                     )
                                 }
                                 if (isEnrolled) {
-                                    IconButton(onClick = { openExternalUrl(chapter.videoUrl) }) {
+                                    IconButton(onClick = onOpenClasses) {
                                         Icon(
                                             imageVector = Icons.Rounded.PlayCircle,
-                                            contentDescription = "Watch Lecture",
+                                            contentDescription = "Open in Classroom",
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
-                                    IconButton(onClick = { openExternalUrl(chapter.pdfUrl) }) {
+                                    IconButton(onClick = onOpenClasses) {
                                         Icon(
                                             imageVector = Icons.Outlined.PictureAsPdf,
-                                            contentDescription = "Open Notes PDF",
+                                            contentDescription = "Open Notes in Classroom",
                                             tint = ApexTheme.colors.danger,
                                         )
                                     }

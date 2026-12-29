@@ -66,6 +66,7 @@ fun PaymentSuccessScreen(
     itemTitle: String,
     paymentId: String,
     amountInr: Long,
+    isDemo: Boolean = false,
     onOpenContent: () -> Unit,
     onViewReceipts: () -> Unit,
     onCopiedPaymentId: () -> Unit = {},
@@ -133,14 +134,23 @@ fun PaymentSuccessScreen(
                 Spacer(Modifier.height(20.dp))
 
                 Surface(
-                    color = ApexTheme.colors.successSoft,
+                    color = if (isDemo) ApexTheme.colors.amber.background else ApexTheme.colors.successSoft,
                     shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, ApexTheme.colors.success.copy(alpha = 0.25f)),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isDemo) ApexTheme.colors.amber.foreground.copy(alpha = 0.25f)
+                        else ApexTheme.colors.success.copy(alpha = 0.25f),
+                    ),
                 ) {
                     Text(
-                        text = if (isNote) "NOTE UNLOCKED" else "BATCH UNLOCKED",
+                        text = when {
+                            isDemo && isNote -> "DEMO NOTE UNLOCKED"
+                            isDemo -> "DEMO BATCH UNLOCKED"
+                            isNote -> "NOTE UNLOCKED"
+                            else -> "BATCH UNLOCKED"
+                        },
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = ApexTheme.colors.success,
+                        color = if (isDemo) ApexTheme.colors.amber.foreground else ApexTheme.colors.success,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
@@ -148,7 +158,7 @@ fun PaymentSuccessScreen(
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    text = "Payment Successful!",
+                    text = if (isDemo) "Demo Payment Accepted!" else "Payment Successful!",
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
@@ -157,10 +167,11 @@ fun PaymentSuccessScreen(
                 Spacer(Modifier.height(6.dp))
 
                 Text(
-                    text = if (isNote) {
-                        "Your PDF note is verified and ready to read right now."
-                    } else {
-                        "Your batch is verified and unlocked inside My Classroom."
+                    text = when {
+                        isDemo && isNote -> "Test unlock complete — your note is ready to read right now."
+                        isDemo -> "Test unlock complete — your batch is unlocked inside My Classroom."
+                        isNote -> "Your PDF note is verified and ready to read right now."
+                        else -> "Your batch is verified and unlocked inside My Classroom."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = ApexTheme.colors.slateText,
@@ -224,13 +235,13 @@ fun PaymentSuccessScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Razorpay Payment ID",
+                                    text = if (isDemo) "Demo Reference ID" else "Razorpay Payment ID",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = ApexTheme.colors.mutedText,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = paymentId.ifBlank { "Verified via Razorpay" },
+                                    text = paymentId.ifBlank { if (isDemo) "DEMO-UNLOCK" else "Verified via Razorpay" },
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -247,7 +258,7 @@ fun PaymentSuccessScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.ContentCopy,
-                                        contentDescription = "Copy Razorpay Payment ID",
+                                        contentDescription = if (isDemo) "Copy Demo Reference ID" else "Copy Razorpay Payment ID",
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp),
                                     )
@@ -273,7 +284,11 @@ fun PaymentSuccessScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
-                                    text = "Server-verified & saved permanently to your account",
+                                    text = if (isDemo) {
+                                        "Demo mode enrollment saved to your account for testing"
+                                    } else {
+                                        "Server-verified & saved permanently to your account"
+                                    },
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = ApexTheme.colors.mint.foreground,
                                 )
