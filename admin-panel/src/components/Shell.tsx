@@ -12,7 +12,6 @@ import {
   Compass,
   Users,
   Settings,
-  ShieldCheck,
   Sun,
   Moon,
   LogOut,
@@ -41,7 +40,6 @@ const NAV_ITEMS: NavItem[] = [
   { id: "students", label: "Students", group: "Operations", icon: Users },
   { id: "goals", label: "Goal Catalog", group: "System", icon: Compass },
   { id: "settings", label: "App Settings", group: "System", icon: Settings },
-  { id: "admins", label: "Admin Allowlist", group: "System", icon: ShieldCheck },
 ];
 
 export const Shell: React.FC<{
@@ -160,8 +158,8 @@ export const Shell: React.FC<{
           </div>
         </div>
         <div className="flex items-center justify-between px-2">
-          <Badge tone={role === "SUPER_ADMIN" ? "brand" : "success"}>
-            {role === "SUPER_ADMIN" ? "Super Admin" : "Editor"}
+          <Badge tone="brand">
+            {role === "OWNER" ? "Owner" : "Restricted"}
           </Badge>
           <button
             onClick={logout}

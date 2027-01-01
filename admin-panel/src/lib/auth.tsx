@@ -2,8 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db, googleProvider, isFirebaseConfigured, SUPER_ADMIN_EMAIL } from "./firebase";
+import { auth, googleProvider, isFirebaseConfigured, SUPER_ADMIN_EMAIL } from "./firebase";
 
 export type AuthStatus = "loading" | "unconfigured" | "signed_out" | "unauthorized" | "authorized";
 
@@ -16,7 +15,7 @@ export interface ToastMessage {
 interface AdminContextValue {
   user: User | null;
   status: AuthStatus;
-  role: "SUPER_ADMIN" | "EDITOR" | null;
+  role: "OWNER" | null;
   authError: string;
   authErrorCode: string;
   blockedHostname: string;
@@ -34,7 +33,7 @@ const AdminContext = createContext<AdminContextValue | null>(null);
 export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<AuthStatus>(isFirebaseConfigured ? "loading" : "unconfigured");
-  const [role, setRole] = useState<"SUPER_ADMIN" | "EDITOR" | null>(null);
+  const [role, setRole] = useState<"OWNER" | null>(null);
   const [authError, setAuthError] = useState("");
   const [authErrorCode, setAuthErrorCode] = useState("");
   const [blockedHostname, setBlockedHostname] = useState("");
@@ -75,12 +74,11 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !auth || !db) {
+    if (!isFirebaseConfigured || !auth) {
       setStatus("unconfigured");
       return;
     }
-    const firestore = db;
-    const unsub = onAuthStateChanged(auth, async (current) => {
+    const unsub = onAuthStateChanged(auth, (current) => {
       setAuthError("");
       setAuthErrorCode("");
       setBlockedHostname("");
@@ -99,24 +97,13 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
       if (email === SUPER_ADMIN_EMAIL) {
-        setRole("SUPER_ADMIN");
+        setRole("OWNER");
         setStatus("authorized");
         return;
       }
-      try {
-        const snap = await getDoc(doc(firestore, "admins", email));
-        if (snap.exists() && snap.data()?.isActive === true) {
-          setRole(snap.data()?.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "EDITOR");
-          setStatus("authorized");
-        } else {
-          setRole(null);
-          setStatus("unauthorized");
-        }
-      } catch (err) {
-        setRole(null);
-        setAuthError(err instanceof Error ? err.message : "Could not verify admin permissions.");
-        setStatus("unauthorized");
-      }
+      setRole(null);
+      setAuthError(`Only the owner account (${SUPER_ADMIN_EMAIL}) is permitted to open this Admin Panel.`);
+      setStatus("unauthorized");
     });
     return () => unsub();
   }, []);

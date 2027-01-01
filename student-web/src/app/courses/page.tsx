@@ -30,6 +30,8 @@ import {
 export default function CoursesPage() {
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("All");
   const [selected, setSelected] = useState<CourseItem | null>(null);
@@ -40,18 +42,31 @@ export default function CoursesPage() {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    setError(null);
     getDocs(collection(db, "courses"))
       .then((snap) => {
         const rows = snap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<CourseItem, "id">) }))
+          .map((d) => {
+            const data = d.data() as Partial<CourseItem>;
+            return {
+              ...data,
+              id: d.id,
+              title: typeof data.title === "string" && data.title.trim() ? data.title : d.id,
+            } as CourseItem;
+          })
           .sort(
             (a, b) =>
-              Number(!!b.featured) - Number(!!a.featured) || a.title.localeCompare(b.title)
+              Number(!!b.featured) - Number(!!a.featured) ||
+              (a.title || "").localeCompare(b.title || "")
           );
         setCourses(rows);
       })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Failed to load courses from database.");
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [reloadTick]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -67,7 +82,7 @@ export default function CoursesPage() {
       if (catFilter !== "All" && (c.category || "").trim() !== catFilter) return false;
       if (!q) return true;
       return (
-        c.title.toLowerCase().includes(q) ||
+        (c.title || "").toLowerCase().includes(q) ||
         (c.subtitle || "").toLowerCase().includes(q) ||
         (c.instructorName || "").toLowerCase().includes(q) ||
         (c.category || "").toLowerCase().includes(q)
@@ -129,13 +144,24 @@ export default function CoursesPage() {
 
       {loading ? (
         <SkeletonGrid count={6} />
+      ) : error ? (
+        <EmptyState
+          icon={<BookOpen className="w-6 h-6" />}
+          title="Could not load courses"
+          description={error}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setReloadTick((n) => n + 1)}>
+              Retry
+            </Button>
+          }
+        />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<BookOpen className="w-6 h-6" />}
-          title={courses.length === 0 ? "No catalog courses yet" : "No matching courses"}
+          title={courses.length === 0 ? "No catalog courses found in database" : "No matching courses"}
           description={
             courses.length === 0
-              ? "Explore our Batches section to view live and recorded courses."
+              ? "There are currently no published courses in the connected database."
               : "Try clearing your search or switching category filter."
           }
           action={

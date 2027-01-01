@@ -72,9 +72,9 @@ export const DashboardPage: React.FC<{
     (acc, o) => acc + (Number(o.finalAmountInr) || 0),
     0
   );
-  const activeBatches = batches.filter((b) => b.isEnabled).length;
+  const activeBatches = batches.filter((b) => b.isEnabled !== false).length;
   const activeNotices = announcements.filter(
-    (a) => a.isActive && (!a.expiresAtMillis || a.expiresAtMillis > Date.now())
+    (a) => a.isActive !== false && (!a.expiresAtMillis || a.expiresAtMillis > Date.now())
   ).length;
 
   // 14-day verified revenue trend

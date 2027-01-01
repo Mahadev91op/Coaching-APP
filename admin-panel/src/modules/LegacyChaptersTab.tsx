@@ -88,7 +88,7 @@ export const LegacyChaptersTab: React.FC<{
           chapters: Array.isArray(data.chapters) ? data.chapters : [],
         };
       });
-      list.sort((a, b) => a.subjectName.localeCompare(b.subjectName));
+      list.sort((a, b) => (a.subjectName || "").localeCompare(b.subjectName || ""));
       setFolders(list);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Failed to load legacy batch_chapters", "error");

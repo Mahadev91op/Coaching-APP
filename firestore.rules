@@ -26,14 +26,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSuperAdmin() || (
-        isSignedIn() &&
-        ('email_verified' in request.auth.token) &&
-        request.auth.token.email_verified == true &&
-        ('email' in request.auth.token) &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())) &&
-        get(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())).data.isActive == true
-      );
+      return isSuperAdmin();
     }
 
     function isValidId(id) {
@@ -152,17 +145,9 @@ service cloud.firestore {
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
-    // --- 0. Verified Admin Allowlist (Keyed by lowercase email) ---
+    // --- 0. Unused Multi-Admin Allowlist (Single-Owner Mode Active) ---
     match /admins/{adminEmail} {
-      allow get: if isAdmin() || (
-        isSignedIn() &&
-        ('email_verified' in request.auth.token) &&
-        request.auth.token.email_verified == true &&
-        ('email' in request.auth.token) &&
-        request.auth.token.email.lower() == adminEmail
-      );
-      allow list: if isAdmin();
-      allow create, update, delete: if isSuperAdmin();
+      allow read, write: if false;
     }
 
     // --- 1. Shared Read-Only Catalog Collections (Zero PII) ---

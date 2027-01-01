@@ -67,7 +67,7 @@ export const CouponsPage: React.FC = () => {
       setCoupons(
         cSnap.docs
           .map((d) => ({ code: d.id, ...(d.data() as Omit<CouponItem, "code">) }))
-          .sort((a, b) => a.code.localeCompare(b.code))
+          .sort((a, b) => (a.code || "").localeCompare(b.code || ""))
       );
       if (rCfgSnap.exists()) {
         setRefConfig({ ...DEFAULT_REFERRAL_CONFIG, ...(rCfgSnap.data() as Partial<ReferralConfig>) });

@@ -66,16 +66,16 @@ export const NotesPage: React.FC<NotesPageProps> = ({ notes, loading, onRefresh 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return notes.filter((n) => {
-      if (filterType === "ENABLED" && !n.isEnabled) return false;
-      if (filterType === "FREE" && n.priceInr > 0) return false;
-      if (filterType === "PAID" && n.priceInr <= 0) return false;
+      if (filterType === "ENABLED" && n.isEnabled === false) return false;
+      if (filterType === "FREE" && (n.priceInr || 0) > 0) return false;
+      if (filterType === "PAID" && (n.priceInr || 0) <= 0) return false;
       if (!q) return true;
       return (
-        n.title.toLowerCase().includes(q) ||
-        n.subject.toLowerCase().includes(q) ||
-        n.category.toLowerCase().includes(q) ||
-        n.chapterTitle.toLowerCase().includes(q) ||
-        n.id.toLowerCase().includes(q)
+        (n.title || "").toLowerCase().includes(q) ||
+        (n.subject || "").toLowerCase().includes(q) ||
+        (n.category || "").toLowerCase().includes(q) ||
+        (n.chapterTitle || "").toLowerCase().includes(q) ||
+        (n.id || "").toLowerCase().includes(q)
       );
     });
   }, [notes, search, filterType]);

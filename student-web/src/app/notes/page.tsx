@@ -15,6 +15,8 @@ export default function NotesStorePage() {
   const { isEnrolled, isBookmarked, toggleBookmark } = useApp();
   const [notes, setNotes] = useState<StandaloneNote[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [search, setSearch] = useState("");
   const [priceTab, setPriceTab] = useState<"ALL" | "FREE" | "PAID">("ALL");
   const [subjectFilter, setSubjectFilter] = useState<string>("All");
@@ -27,16 +29,29 @@ export default function NotesStorePage() {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    setError(null);
     getDocs(collection(db, "standaloneNotes"))
       .then((snap) => {
         const rows = snap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<StandaloneNote, "id">) }))
+          .map((d) => {
+            const data = d.data() as Partial<StandaloneNote>;
+            return {
+              ...data,
+              id: d.id,
+              title: typeof data.title === "string" && data.title.trim() ? data.title : d.id,
+              isEnabled: data.isEnabled !== false,
+            } as StandaloneNote;
+          })
           .filter((n) => n.isEnabled !== false)
-          .sort((a, b) => a.title.localeCompare(b.title));
+          .sort((a, b) => (a.title || "").localeCompare(b.title || ""));
         setNotes(rows);
       })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Failed to load notes from database.");
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [reloadTick]);
 
   // 100% DB-driven Subject & Medium chips mirroring Android NotesStoreScreen.kt
   const subjects = useMemo(() => {
@@ -64,7 +79,7 @@ export default function NotesStorePage() {
       if (mediumFilter !== "All" && (n.medium || "").trim() !== mediumFilter) return false;
       if (!q) return true;
       return (
-        n.title.toLowerCase().includes(q) ||
+        (n.title || "").toLowerCase().includes(q) ||
         (n.subject || "").toLowerCase().includes(q) ||
         (n.category || "").toLowerCase().includes(q) ||
         (n.chapterTitle || "").toLowerCase().includes(q)
@@ -74,7 +89,7 @@ export default function NotesStorePage() {
       if (sortBy === "PRICE_ASC") return (a.priceInr || 0) - (b.priceInr || 0);
       if (sortBy === "PRICE_DESC") return (b.priceInr || 0) - (a.priceInr || 0);
       if (sortBy === "RATING") return (b.rating || 0) - (a.rating || 0);
-      return a.title.localeCompare(b.title);
+      return (a.title || "").localeCompare(b.title || "");
     });
   }, [notes, search, priceTab, subjectFilter, mediumFilter, sortBy]);
 
@@ -185,11 +200,26 @@ export default function NotesStorePage() {
 
       {loading ? (
         <SkeletonGrid count={6} />
+      ) : error ? (
+        <EmptyState
+          icon={<FileText className="w-6 h-6" />}
+          title="Could not load notes"
+          description={error}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setReloadTick((n) => n + 1)}>
+              Retry
+            </Button>
+          }
+        />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<FileText className="w-6 h-6" />}
-          title="No notes found"
-          description="Try clearing your search or switching subject/price filters."
+          title={notes.length === 0 ? "No notes found in database" : "No notes found"}
+          description={
+            notes.length === 0
+              ? "There are currently no published notes in the connected database."
+              : "Try clearing your search or switching subject/price filters."
+          }
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

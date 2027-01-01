@@ -13,8 +13,6 @@ import {
   deleteDoc,
   doc,
   getDocs,
-  orderBy,
-  query,
   setDoc,
   writeBatch,
 } from "firebase/firestore";
@@ -94,10 +92,14 @@ export const BatchClassroomManager: React.FC<{
   const loadSubjects = async () => {
     setLoadingSubjects(true);
     try {
-      const snap = await getDocs(
-        query(collection(requireDb(), "batches", batch.id, "subjects"), orderBy("orderIndex", "asc"))
-      );
-      const list = snap.docs.map((d) => ({ ...(d.data() as SubjectNode), id: d.id, batchId: batch.id }));
+      const snap = await getDocs(collection(requireDb(), "batches", batch.id, "subjects"));
+      const list = snap.docs
+        .map((d) => ({ ...(d.data() as SubjectNode), id: d.id, batchId: batch.id }))
+        .sort(
+          (a, b) =>
+            (Number(a.orderIndex) || 0) - (Number(b.orderIndex) || 0) ||
+            (a.title || "").localeCompare(b.title || "")
+        );
       setSubjects(list);
       if (selectedSubject) {
         setSelectedSubject(list.find((s) => s.id === selectedSubject.id) || list[0] || null);
@@ -115,17 +117,20 @@ export const BatchClassroomManager: React.FC<{
     setLoadingChapters(true);
     try {
       const snap = await getDocs(
-        query(
-          collection(requireDb(), "batches", batch.id, "subjects", subjectId, "chapters"),
-          orderBy("orderIndex", "asc")
-        )
+        collection(requireDb(), "batches", batch.id, "subjects", subjectId, "chapters")
       );
-      const list = snap.docs.map((d) => ({
-        ...(d.data() as ChapterNode),
-        id: d.id,
-        subjectId,
-        batchId: batch.id,
-      }));
+      const list = snap.docs
+        .map((d) => ({
+          ...(d.data() as ChapterNode),
+          id: d.id,
+          subjectId,
+          batchId: batch.id,
+        }))
+        .sort(
+          (a, b) =>
+            (Number(a.orderIndex) || 0) - (Number(b.orderIndex) || 0) ||
+            (a.title || "").localeCompare(b.title || "")
+        );
       setChapters(list);
       setSelectedChapter((prev) => list.find((c) => c.id === prev?.id) || list[0] || null);
     } catch (e) {
@@ -139,27 +144,30 @@ export const BatchClassroomManager: React.FC<{
     setLoadingLectures(true);
     try {
       const snap = await getDocs(
-        query(
-          collection(
-            requireDb(),
-            "batches",
-            batch.id,
-            "subjects",
-            subjectId,
-            "chapters",
-            chapterId,
-            "lectures"
-          ),
-          orderBy("orderIndex", "asc")
+        collection(
+          requireDb(),
+          "batches",
+          batch.id,
+          "subjects",
+          subjectId,
+          "chapters",
+          chapterId,
+          "lectures"
         )
       );
-      const list = snap.docs.map((d) => ({
-        ...(d.data() as LectureNode),
-        id: d.id,
-        chapterId,
-        subjectId,
-        batchId: batch.id,
-      }));
+      const list = snap.docs
+        .map((d) => ({
+          ...(d.data() as LectureNode),
+          id: d.id,
+          chapterId,
+          subjectId,
+          batchId: batch.id,
+        }))
+        .sort(
+          (a, b) =>
+            (Number(a.orderIndex) || 0) - (Number(b.orderIndex) || 0) ||
+            (a.title || "").localeCompare(b.title || "")
+        );
       setLectures(list);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Failed to load lectures", "error");
@@ -171,15 +179,13 @@ export const BatchClassroomManager: React.FC<{
   const loadLiveSessions = async () => {
     setLoadingLive(true);
     try {
-      const snap = await getDocs(
-        query(
-          collection(requireDb(), "batches", batch.id, "live_sessions"),
-          orderBy("scheduledStartMillis", "desc")
-        )
-      );
-      setLiveSessions(
-        snap.docs.map((d) => ({ ...(d.data() as LiveSessionNode), id: d.id, batchId: batch.id }))
-      );
+      const snap = await getDocs(collection(requireDb(), "batches", batch.id, "live_sessions"));
+      const list = snap.docs
+        .map((d) => ({ ...(d.data() as LiveSessionNode), id: d.id, batchId: batch.id }))
+        .sort(
+          (a, b) => (Number(b.scheduledStartMillis) || 0) - (Number(a.scheduledStartMillis) || 0)
+        );
+      setLiveSessions(list);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Failed to load live sessions", "error");
     } finally {

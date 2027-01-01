@@ -15,8 +15,6 @@ import {
   deleteDoc,
   doc,
   getDocs,
-  orderBy,
-  query,
   setDoc,
   updateDoc,
   writeBatch,
@@ -90,10 +88,14 @@ export const McqTestsManager: React.FC<{
   const loadTests = async () => {
     setLoading(true);
     try {
-      const snap = await getDocs(
-        query(collection(requireDb(), "batches", batch.id, "tests"), orderBy("orderIndex", "asc"))
-      );
-      const list = snap.docs.map((d) => ({ ...(d.data() as TestPaper), id: d.id, batchId: batch.id }));
+      const snap = await getDocs(collection(requireDb(), "batches", batch.id, "tests"));
+      const list = snap.docs
+        .map((d) => ({ ...(d.data() as TestPaper), id: d.id, batchId: batch.id }))
+        .sort(
+          (a, b) =>
+            (Number(a.orderIndex) || 0) - (Number(b.orderIndex) || 0) ||
+            (a.title || "").localeCompare(b.title || "")
+        );
       setTests(list);
       if (selectedTest) {
         setSelectedTest(list.find((t) => t.id === selectedTest.id) || null);
@@ -109,12 +111,12 @@ export const McqTestsManager: React.FC<{
     setLoadingQs(true);
     try {
       const snap = await getDocs(
-        query(
-          collection(requireDb(), "batches", batch.id, "tests", testId, "questions"),
-          orderBy("orderIndex", "asc")
-        )
+        collection(requireDb(), "batches", batch.id, "tests", testId, "questions")
       );
-      setQuestions(snap.docs.map((d) => ({ ...(d.data() as McqQuestion), id: d.id })));
+      const list = snap.docs
+        .map((d) => ({ ...(d.data() as McqQuestion), id: d.id }))
+        .sort((a, b) => (Number(a.orderIndex) || 0) - (Number(b.orderIndex) || 0));
+      setQuestions(list);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Failed to load questions", "error");
     } finally {

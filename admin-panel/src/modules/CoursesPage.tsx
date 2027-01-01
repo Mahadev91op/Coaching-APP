@@ -66,8 +66,19 @@ export const CoursesPage: React.FC = () => {
     try {
       const db = requireDb();
       const snap = await getDocs(collection(db, "courses"));
-      const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CourseItem, "id">) }));
-      items.sort((a, b) => Number(b.featured) - Number(a.featured) || a.title.localeCompare(b.title));
+      const items = snap.docs.map((d) => {
+        const data = d.data() as Partial<CourseItem>;
+        return {
+          ...data,
+          id: d.id,
+          title: typeof data.title === "string" && data.title.trim() ? data.title : d.id,
+        } as CourseItem;
+      });
+      items.sort(
+        (a, b) =>
+          Number(!!b.featured) - Number(!!a.featured) ||
+          (a.title || "").localeCompare(b.title || "")
+      );
       setCourses(items);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to load courses", "error");

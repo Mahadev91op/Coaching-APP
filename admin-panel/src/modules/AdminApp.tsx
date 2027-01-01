@@ -25,7 +25,6 @@ import { CouponsPage } from "./CouponsPage";
 import { GoalsPage } from "./GoalsPage";
 import { StudentsPage } from "./StudentsPage";
 import { SettingsPage } from "./SettingsPage";
-import { AdminsPage } from "./AdminsPage";
 
 const VALID_MODULES: AdminModule[] = [
   "dashboard",
@@ -38,7 +37,6 @@ const VALID_MODULES: AdminModule[] = [
   "students",
   "goals",
   "settings",
-  "admins",
 ];
 
 const AdminWorkspace: React.FC = () => {
@@ -83,12 +81,24 @@ const AdminWorkspace: React.FC = () => {
     try {
       const db = requireDb();
       const snap = await getDocs(collection(db, "batches"));
-      const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<BatchItem, "id">) }));
-      items.sort((a, b) => Number(b.isEnabled) - Number(a.isEnabled) || a.title.localeCompare(b.title));
+      const items = snap.docs.map((d) => {
+        const data = d.data() as Partial<BatchItem>;
+        return {
+          ...data,
+          id: d.id,
+          title: typeof data.title === "string" && data.title.trim() ? data.title : d.id,
+          isEnabled: data.isEnabled !== false,
+        } as BatchItem;
+      });
+      items.sort(
+        (a, b) =>
+          Number(b.isEnabled !== false) - Number(a.isEnabled !== false) ||
+          (a.title || "").localeCompare(b.title || "")
+      );
       setBatches(items);
 
       // Count active LIVE sessions across enabled batches (capped to avoid burst reads)
-      const activeSubset = items.filter((b) => b.isEnabled).slice(0, 12);
+      const activeSubset = items.filter((b) => b.isEnabled !== false).slice(0, 12);
       const liveCounts = await Promise.all(
         activeSubset.map(async (b) => {
           try {
@@ -117,11 +127,16 @@ const AdminWorkspace: React.FC = () => {
     try {
       const db = requireDb();
       const snap = await getDocs(collection(db, "standaloneNotes"));
-      const items = snap.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<StandaloneNote, "id">),
-      }));
-      items.sort((a, b) => a.title.localeCompare(b.title));
+      const items = snap.docs.map((d) => {
+        const data = d.data() as Partial<StandaloneNote>;
+        return {
+          ...data,
+          id: d.id,
+          title: typeof data.title === "string" && data.title.trim() ? data.title : d.id,
+          isEnabled: data.isEnabled !== false,
+        } as StandaloneNote;
+      });
+      items.sort((a, b) => (a.title || "").localeCompare(b.title || ""));
       setNotes(items);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to load notes", "error");
@@ -270,7 +285,6 @@ const AdminWorkspace: React.FC = () => {
         />
       )}
       {activeModule === "settings" && <SettingsPage />}
-      {activeModule === "admins" && <AdminsPage />}
     </Shell>
   );
 };

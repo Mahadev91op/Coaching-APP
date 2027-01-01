@@ -70,6 +70,8 @@ export default function HomePage() {
   const [newChapters, setNewChapters] = useState<NewChapterAlertItem[]>([]);
   const [resumeEntry, setResumeEntry] = useState<PlaybackResumeEntry | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   const [slideIdx, setSlideIdx] = useState(0);
   const [pauseCarousel, setPauseCarousel] = useState(false);
@@ -88,6 +90,7 @@ export default function HomePage() {
 
     const load = async () => {
       setLoading(true);
+      setFetchError(null);
       try {
         const [bSnap, aSnap] = await Promise.all([
           getDocs(collection(db, "batches")),
@@ -95,7 +98,15 @@ export default function HomePage() {
         ]);
 
         const batchRows = bSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<BatchItem, "id">) }))
+          .map((d) => {
+            const data = d.data() as Partial<BatchItem>;
+            return {
+              ...data,
+              id: d.id,
+              title: typeof data.title === "string" && data.title.trim() ? data.title : d.id,
+              isEnabled: data.isEnabled !== false,
+            } as BatchItem;
+          })
           .filter((b) => b.isEnabled !== false);
         setBatches(batchRows);
 
@@ -180,14 +191,18 @@ export default function HomePage() {
         );
         setNewChapters(alertRows.slice(0, 4));
       } catch (err) {
-        console.warn("Home catalog fetch failed:", err);
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Unable to load live catalog data from the database.";
+        setFetchError(msg);
       } finally {
         setLoading(false);
       }
     };
 
     void load();
-  }, [enrollments]);
+  }, [enrollments, reloadTick]);
 
   const filteredBatches = useMemo(() => {
     const matched = batches.filter((b) =>
@@ -543,9 +558,17 @@ export default function HomePage() {
         />
         {loading ? (
           <SkeletonGrid count={3} />
+        ) : fetchError ? (
+          <Card className="py-8 px-6 text-center space-y-3 border-danger/35 bg-danger-soft/45">
+            <p className="text-sm font-extrabold text-danger">Failed to load batches</p>
+            <p className="text-xs text-slate break-words max-w-lg mx-auto">{fetchError}</p>
+            <Button variant="secondary" size="sm" onClick={() => setReloadTick((n) => n + 1)}>
+              Retry
+            </Button>
+          </Card>
         ) : filteredBatches.length === 0 ? (
           <Card className="py-10 text-center text-sm text-muted">
-            No batches published yet. Check back soon or add one in the Admin Panel!
+            No batches are currently available in the database.
           </Card>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

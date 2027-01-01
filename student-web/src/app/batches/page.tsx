@@ -14,6 +14,8 @@ export default function BatchesPage() {
   const { selectedCategory } = useApp();
   const [batches, setBatches] = useState<BatchItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState<CategoryOption>(selectedCategory);
   const [mediumFilter, setMediumFilter] = useState<string>("ALL");
@@ -28,16 +30,29 @@ export default function BatchesPage() {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    setError(null);
     getDocs(collection(db, "batches"))
       .then((snap) => {
         const rows = snap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<BatchItem, "id">) }))
+          .map((d) => {
+            const data = d.data() as Partial<BatchItem>;
+            return {
+              ...data,
+              id: d.id,
+              title: typeof data.title === "string" && data.title.trim() ? data.title : d.id,
+              isEnabled: data.isEnabled !== false,
+            } as BatchItem;
+          })
           .filter((b) => b.isEnabled !== false)
-          .sort((a, b) => a.title.localeCompare(b.title));
+          .sort((a, b) => (a.title || "").localeCompare(b.title || ""));
         setBatches(rows);
       })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Failed to load batches from database.");
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [reloadTick]);
 
   // 100% DB-driven medium options from active batches
   const mediumOptions = useMemo(() => {
@@ -65,7 +80,7 @@ export default function BatchesPage() {
       }
       if (!q) return true;
       return (
-        b.title.toLowerCase().includes(q) ||
+        (b.title || "").toLowerCase().includes(q) ||
         (b.subtitle || "").toLowerCase().includes(q) ||
         (b.subjectsSummary || "").toLowerCase().includes(q) ||
         (b.board || "").toLowerCase().includes(q)
@@ -149,11 +164,26 @@ export default function BatchesPage() {
 
       {loading ? (
         <SkeletonGrid count={6} />
+      ) : error ? (
+        <EmptyState
+          icon={<Layers className="w-6 h-6" />}
+          title="Could not load batches"
+          description={error}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setReloadTick((n) => n + 1)}>
+              Retry
+            </Button>
+          }
+        />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Layers className="w-6 h-6" />}
-          title="No matching batches"
-          description="Try clearing your search or switching category filters to see all available courses."
+          title={batches.length === 0 ? "No batches found in database" : "No matching batches"}
+          description={
+            batches.length === 0
+              ? "There are currently no published batches in the connected database."
+              : "Try clearing your search or switching category filters to see all available courses."
+          }
           action={
             hasActiveFilters && (
               <Button

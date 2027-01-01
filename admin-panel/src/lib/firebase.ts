@@ -15,10 +15,7 @@ export const FIRESTORE_DATABASE_ID =
   (process.env.NEXT_PUBLIC_FIRESTORE_DATABASE_ID || "").trim() ||
   "ai-studio-android-apexhub-74167615-d9bf-4f21-b27a-48fea99ba50c";
 
-export const SUPER_ADMIN_EMAIL = (
-  (process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAIL || "").trim() ||
-  "mahadevtanti191@gmail.com"
-).toLowerCase();
+export const SUPER_ADMIN_EMAIL = "mahadevtanti191@gmail.com";
 
 export const missingEnvKeys: string[] = [];
 if (!firebaseConfig.apiKey) missingEnvKeys.push("NEXT_PUBLIC_FIREBASE_API_KEY");

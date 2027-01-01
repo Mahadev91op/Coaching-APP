@@ -150,7 +150,7 @@ export const GoalPickerModal: React.FC = () => {
   const popularExams = useMemo(
     () =>
       (goalCatalog?.popularExams || []).filter(
-        (g) => g.isEnabled && matchGoal(g.title, g.shortLabel, g.subtitle)
+        (g) => g.isEnabled !== false && matchGoal(g.title, g.shortLabel, g.subtitle)
       ),
     [goalCatalog, q]
   );
@@ -158,7 +158,7 @@ export const GoalPickerModal: React.FC = () => {
   const allExams = useMemo(
     () =>
       (goalCatalog?.allExams || []).filter(
-        (g) => g.isEnabled && matchGoal(g.title, g.shortLabel, g.subtitle)
+        (g) => g.isEnabled !== false && matchGoal(g.title, g.shortLabel, g.subtitle)
       ),
     [goalCatalog, q]
   );
@@ -166,7 +166,7 @@ export const GoalPickerModal: React.FC = () => {
   const otherOfferings = useMemo(
     () =>
       (goalCatalog?.otherOfferings || []).filter(
-        (g) => g.isEnabled && matchGoal(g.title, g.shortLabel, g.subtitle)
+        (g) => g.isEnabled !== false && matchGoal(g.title, g.shortLabel, g.subtitle)
       ),
     [goalCatalog, q]
   );

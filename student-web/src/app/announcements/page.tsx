@@ -6,13 +6,15 @@ import { collection, getDocs } from "firebase/firestore";
 import { getClientDb } from "@/lib/firebase";
 import type { AnnouncementItem } from "@/lib/types";
 import { formatIstDateTime, isSafeHttpUrl } from "@/lib/utils";
-import { Badge, Card, EmptyState, Input, SectionHeader } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Input, SectionHeader } from "@/components/ui";
 
 type NoticeFilter = "ALL" | "PINNED" | "URGENT" | "HIGH";
 
 export default function AnnouncementsPage() {
   const [items, setItems] = useState<AnnouncementItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<NoticeFilter>("ALL");
 
@@ -22,6 +24,8 @@ export default function AnnouncementsPage() {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    setError(null);
     getDocs(collection(db, "announcements"))
       .then((snap) => {
         const now = Date.now();
@@ -39,8 +43,11 @@ export default function AnnouncementsPage() {
           );
         setItems(rows);
       })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Failed to load announcements from database.");
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [reloadTick]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -50,8 +57,8 @@ export default function AnnouncementsPage() {
       if (filter === "HIGH" && a.priority !== "HIGH") return false;
       if (!q) return true;
       return (
-        a.title.toLowerCase().includes(q) ||
-        a.message.toLowerCase().includes(q) ||
+        (a.title || "").toLowerCase().includes(q) ||
+        (a.message || "").toLowerCase().includes(q) ||
         (a.category || "").toLowerCase().includes(q)
       );
     });
@@ -96,6 +103,17 @@ export default function AnnouncementsPage() {
 
       {loading ? (
         <Card className="py-12 text-center text-sm text-muted">Loading announcements…</Card>
+      ) : error ? (
+        <EmptyState
+          icon={<Megaphone className="w-6 h-6" />}
+          title="Could not load announcements"
+          description={error}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setReloadTick((n) => n + 1)}>
+              Retry
+            </Button>
+          }
+        />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Megaphone className="w-6 h-6" />}

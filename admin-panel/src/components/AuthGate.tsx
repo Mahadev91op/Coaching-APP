@@ -110,10 +110,10 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <div className="w-14 h-14 rounded-2xl bg-brand-soft text-brand flex items-center justify-center mx-auto">
                 <ShieldCheck className="w-7 h-7" />
               </div>
-              <Badge tone="brand">Verified Admin Only</Badge>
+              <Badge tone="brand">Owner Access Only</Badge>
               <h1 className="text-2xl font-extrabold text-ink pt-1">Welcome Back</h1>
               <p className="text-sm text-muted">
-                Sign in with your authorized Google account to manage batches, syllabus, lectures, tests, orders, and settings.
+                Sign in with the verified owner Google account (<strong>{SUPER_ADMIN_EMAIL}</strong>) to manage the single shared DevSam Academy database.
               </p>
             </div>
 
@@ -174,7 +174,7 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </Button>
 
             <p className="text-[11px] text-center text-muted leading-relaxed">
-              Protected by Firebase Auth + Firestore allowlist rules. Students and unverified emails cannot modify catalog data.
+              Protected by Firebase Auth + single-owner Firestore security rules. No other account or passcode can access or modify live data.
             </p>
           </Card>
         )}
@@ -185,16 +185,16 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <Lock className="w-7 h-7" />
             </div>
             <div className="space-y-1.5">
-              <h1 className="text-xl font-extrabold text-ink">Access Restricted</h1>
+              <h1 className="text-xl font-extrabold text-ink">Owner Account Required</h1>
               <p className="text-sm text-muted">
-                Signed in as <strong className="text-ink">{user?.email || "Unknown account"}</strong>, which is not on the active admin allowlist.
+                Signed in as <strong className="text-ink">{user?.email || "Unknown account"}</strong>. This Admin Panel is strictly locked to a single owner account.
               </p>
               {authError && (
                 <p className="text-xs font-bold text-danger pt-1">{authError}</p>
               )}
             </div>
             <div className="rounded-input bg-well border border-border p-3 text-xs text-slate">
-              Ask the Super Admin (<strong>{SUPER_ADMIN_EMAIL}</strong>) to add your email inside the <strong>Admin Allowlist</strong> tab.
+              Please sign out and log in with <strong>{SUPER_ADMIN_EMAIL}</strong>.
             </div>
             <Button variant="secondary" className="w-full" onClick={logout}>
               <LogOut className="w-4 h-4" /> Sign out & switch account

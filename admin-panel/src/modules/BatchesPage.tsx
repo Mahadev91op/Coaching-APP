@@ -151,9 +151,10 @@ export const BatchesPage: React.FC<{
   };
 
   const toggleEnabled = async (b: BatchItem) => {
+    const currentlyEnabled = b.isEnabled !== false;
     try {
-      await setDoc(doc(requireDb(), "batches", b.id), { ...b, isEnabled: !b.isEnabled });
-      toast(!b.isEnabled ? "Batch published!" : "Batch hidden from app");
+      await setDoc(doc(requireDb(), "batches", b.id), { isEnabled: !currentlyEnabled }, { merge: true });
+      toast(!currentlyEnabled ? "Batch published!" : "Batch hidden from app");
       await onRefresh();
     } catch (e) {
       toast(e instanceof Error ? e.message : "Toggle failed", "error");
@@ -206,13 +207,13 @@ export const BatchesPage: React.FC<{
               <Card key={b.id} className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone={b.isEnabled ? "success" : "neutral"}>
-                      {b.isEnabled ? "Active" : "Hidden"}
+                    <Badge tone={b.isEnabled !== false ? "success" : "neutral"}>
+                      {b.isEnabled !== false ? "Active" : "Hidden"}
                     </Badge>
                     <Badge tone="brand">{b.medium}</Badge>
                     {discount > 0 && <Badge tone="warning">{discount}% OFF</Badge>}
                   </div>
-                  <Switch checked={b.isEnabled} onChange={() => toggleEnabled(b)} />
+                  <Switch checked={b.isEnabled !== false} onChange={() => toggleEnabled(b)} />
                 </div>
 
                 {b.bannerUrl && isSafeHttpUrl(b.bannerUrl) && (

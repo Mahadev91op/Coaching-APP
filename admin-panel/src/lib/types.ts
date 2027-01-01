@@ -10,8 +10,7 @@ export type AdminModule =
   | "coupons"
   | "goals"
   | "students"
-  | "settings"
-  | "admins";
+  | "settings";
 
 export interface VideoAttachment {
   title: string;
