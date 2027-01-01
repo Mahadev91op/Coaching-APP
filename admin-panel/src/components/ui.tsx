@@ -1,3 +1,5 @@
+"use client";
+
 import React from "react";
 import { X, AlertTriangle, CheckCircle2, Info, Loader2 } from "lucide-react";
 import type { ToastMessage } from "../lib/auth";

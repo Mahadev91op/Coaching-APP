@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useMemo, useState } from "react";
 import {
   Search,
@@ -8,6 +10,7 @@ import {
   Flame,
   Trophy,
   BookOpen,
+  Download,
 } from "lucide-react";
 import {
   collection,
@@ -26,7 +29,7 @@ import type {
   TestAttemptRecord,
   UserProfile,
 } from "../lib/types";
-import { formatDuration, formatTimestamp } from "../lib/utils";
+import { exportRowsToCsv, formatDuration, formatTimestamp } from "../lib/utils";
 import {
   Badge,
   Button,
@@ -155,11 +158,52 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
     }
   };
 
+  const handleExportCsv = () => {
+    if (filtered.length === 0) {
+      toast("No students to export in current filter.", "info");
+      return;
+    }
+    const headers = [
+      "Student Name",
+      "Email",
+      "Phone",
+      "Exam Goal",
+      "Category",
+      "Language",
+      "Streak Days",
+      "Referral Code",
+      "Joined At",
+    ];
+    const rows = filtered.map((s) => [
+      s.displayName || "",
+      s.email || "",
+      s.phoneE164 || "",
+      s.selectedGoalLabel || "",
+      s.selectedCategory || "",
+      s.preferredLanguage || "hi",
+      s.streakDays ?? 0,
+      s.referralCode || "",
+      formatTimestamp(s.createdAt),
+    ]);
+    const dateSlug = new Date().toISOString().slice(0, 10);
+    exportRowsToCsv(`devsam-students-${dateSlug}.csv`, headers, rows);
+    toast(`Exported ${filtered.length} student${filtered.length === 1 ? "" : "s"} to CSV`);
+  };
+
   return (
     <div className="space-y-5">
       <SectionHeader
         title="Students Directory"
         subtitle="Inspect student profiles, grant or revoke batch/note access, and review MCQ test history."
+        action={
+          <Button
+            variant="secondary"
+            onClick={handleExportCsv}
+            disabled={filtered.length === 0}
+          >
+            <Download className="w-4 h-4" /> Export CSV ({filtered.length})
+          </Button>
+        }
       />
 
       <Card padded={false} className="overflow-hidden">

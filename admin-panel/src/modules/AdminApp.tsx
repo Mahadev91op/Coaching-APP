@@ -1,7 +1,9 @@
+"use client";
+
 import React, { useCallback, useEffect, useState } from "react";
 import { collection, getDocs, onSnapshot, query, where } from "firebase/firestore";
-import { AdminProvider, useAdmin } from "./lib/auth";
-import { requireDb } from "./lib/firebase";
+import { AdminProvider, useAdmin } from "../lib/auth";
+import { requireDb } from "../lib/firebase";
 import type {
   AdminModule,
   AnnouncementItem,
@@ -9,21 +11,21 @@ import type {
   OrderRecord,
   StandaloneNote,
   UserProfile,
-} from "./lib/types";
-import { AuthGate } from "./components/AuthGate";
-import { Shell } from "./components/Shell";
-import { ToastViewport } from "./components/ui";
-import { DashboardPage } from "./pages/DashboardPage";
-import { BatchesPage } from "./pages/BatchesPage";
-import { NotesPage } from "./pages/NotesPage";
-import { CoursesPage } from "./pages/CoursesPage";
-import { AnnouncementsPage } from "./pages/AnnouncementsPage";
-import { OrdersPage } from "./pages/OrdersPage";
-import { CouponsPage } from "./pages/CouponsPage";
-import { GoalsPage } from "./pages/GoalsPage";
-import { StudentsPage } from "./pages/StudentsPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { AdminsPage } from "./pages/AdminsPage";
+} from "../lib/types";
+import { AuthGate } from "../components/AuthGate";
+import { Shell } from "../components/Shell";
+import { ToastViewport } from "../components/ui";
+import { DashboardPage } from "./DashboardPage";
+import { BatchesPage } from "./BatchesPage";
+import { NotesPage } from "./NotesPage";
+import { CoursesPage } from "./CoursesPage";
+import { AnnouncementsPage } from "./AnnouncementsPage";
+import { OrdersPage } from "./OrdersPage";
+import { CouponsPage } from "./CouponsPage";
+import { GoalsPage } from "./GoalsPage";
+import { StudentsPage } from "./StudentsPage";
+import { SettingsPage } from "./SettingsPage";
+import { AdminsPage } from "./AdminsPage";
 
 const AdminWorkspace: React.FC = () => {
   const { status, toast } = useAdmin();

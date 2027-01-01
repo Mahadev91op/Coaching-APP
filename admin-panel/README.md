@@ -1,26 +1,27 @@
-# DevSam Academy — Web Admin Panel (Meta Astryx CMS)
+# DevSam Academy — Admin CMS Panel (Next.js 15 + Meta Astryx)
 
-Standalone React + Vite + TypeScript dashboard wired directly to the DevSam Academy Cloud Firestore database (`ai-studio-android-apexhub-74167615-d9bf-4f21-b27a-48fea99ba50c`).
+Full-control CMS web console managing all Android & Student Website modules on the shared Firestore database (`ai-studio-android-apexhub-74167615-d9bf-4f21-b27a-48fea99ba50c`).
 
-## Quick Start
+## Features
+- Google Sign-In + verified email + Firestore `/admins/{email}` allowlist gate
+- Command Dashboard with KPIs + **Recharts Revenue & Order Analytics**
+- Batches & Classroom Tree (`subjects → chapters → lectures/PDFs`, `live_sessions`, **Legacy `batch_chapters` manager** with one-click migration)
+- Bilingual (HI/EN) MCQ Test Builder with **JSON/CSV Bulk Importer**
+- Notes Store, Courses Catalog, Announcements (IST expiry)
+- Orders & Manual UPI Verification (atomic `writeBatch` approval + **formula-safe CSV export**)
+- Coupons & Referrals, Goal Catalog, Students Directory (grant/revoke + **formula-safe CSV export**)
+- App & Payment Settings with **Live Razorpay `/health` Check**
+- Super Admin Allowlist manager
 
-1. Install dependencies:
-   ```bash
-   cd admin-panel
-   npm install
-   ```
-2. Copy `.env.example` to `.env` and fill in your **Firebase Web App** keys from *Firebase Console → Project Settings → Your apps → Web app*.
-3. In *Firebase Console → Authentication → Sign-in method*, enable **Google Sign-In** and add `localhost` (plus your deployed domain) under **Authorized domains**.
-4. Run locally:
-   ```bash
-   npm run dev
-   ```
-5. Build for production (Firebase Hosting / Vercel / Netlify):
-   ```bash
-   npm run build
-   ```
+## Local Run
+```bash
+npm install
+npm run dev
+```
+Open `http://localhost:3002`.
 
-## Security & Admin Access
-
-- Access requires a **verified Google account** whose lowercase email is either the bootstrap owner (`mahadevtanti191@gmail.com`) or added in the **Admin Allowlist** (`admins/{email}` with `isActive: true`).
-- `admin_secrets` remains strictly locked to server-side Admin SDK only and is never accessed by this browser app.
+## Vercel Deploy
+- **Framework Preset:** Next.js
+- **Root Directory:** `admin-panel`
+- Add the `NEXT_PUBLIC_*` keys from `.env.local` in Vercel Environment Variables.
+- Add your Vercel domain to Firebase Authentication → Authorized domains.

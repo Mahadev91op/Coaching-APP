@@ -429,3 +429,23 @@ export interface AdminUserRecord {
   addedBy?: string;
   addedAtMillis?: number;
 }
+
+export interface LegacyBatchChapterItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  type?: string;
+  durationOrPages?: string;
+  url?: string;
+  isLocked?: boolean;
+}
+
+export interface LegacyBatchSubjectFolder {
+  id: string;
+  batchId: string;
+  subjectName: string;
+  iconKey: string;
+  chapterCount: number;
+  chapters: LegacyBatchChapterItem[];
+}
+

@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useMemo, useState } from "react";
 import {
   Search,
@@ -6,12 +8,13 @@ import {
   XCircle,
   Eye,
   RefreshCw,
+  Download,
 } from "lucide-react";
 import { doc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { requireDb } from "../lib/firebase";
 import { useAdmin } from "../lib/auth";
 import type { OrderRecord } from "../lib/types";
-import { formatInr, formatTimestamp } from "../lib/utils";
+import { exportRowsToCsv, formatInr, formatTimestamp } from "../lib/utils";
 import {
   Badge,
   Button,
@@ -152,15 +155,66 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ orders, loading, onRefre
     }
   };
 
+  const handleExportCsv = () => {
+    if (filtered.length === 0) {
+      toast("No orders to export in current filter.", "info");
+      return;
+    }
+    const headers = [
+      "Order Code",
+      "Status",
+      "Student Name",
+      "Student Email",
+      "Item Title",
+      "Item Type",
+      "Payment Method",
+      "UTR Number",
+      "MRP (INR)",
+      "Sale Price (INR)",
+      "Discount (INR)",
+      "Coupon Code",
+      "Final Amount (INR)",
+      "Created At",
+    ];
+    const rows = filtered.map((o) => [
+      o.orderCode || o.id,
+      o.status,
+      o.userName || "",
+      o.userEmail || "",
+      o.itemTitle || o.itemId,
+      o.itemType || "",
+      o.paymentMethod || "",
+      o.utrNumber || "",
+      o.mrpInr ?? 0,
+      o.salePriceInr ?? 0,
+      o.discountInr ?? 0,
+      o.couponCode || "",
+      o.finalAmountInr ?? 0,
+      formatTimestamp(o.createdAt),
+    ]);
+    const dateSlug = new Date().toISOString().slice(0, 10);
+    exportRowsToCsv(`devsam-orders-${tab.toLowerCase()}-${dateSlug}.csv`, headers, rows);
+    toast(`Exported ${filtered.length} order${filtered.length === 1 ? "" : "s"} to CSV`);
+  };
+
   return (
     <div className="space-y-5">
       <SectionHeader
         title="Orders & Manual UPI Verification"
         subtitle="Verify UTR numbers and atomically enroll students into their purchased batch or note."
         action={
-          <Button variant="secondary" onClick={onRefresh} loading={loading}>
-            <RefreshCw className="w-4 h-4" /> Refresh
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={handleExportCsv}
+              disabled={filtered.length === 0}
+            >
+              <Download className="w-4 h-4" /> Export CSV ({filtered.length})
+            </Button>
+            <Button variant="secondary" onClick={onRefresh} loading={loading}>
+              <RefreshCw className="w-4 h-4" /> Refresh
+            </Button>
+          </>
         }
       />
 

@@ -1,3 +1,5 @@
+"use client";
+
 import React from "react";
 import { ShieldCheck, Lock, LogOut, Copy, Terminal, Sun, Moon, GraduationCap } from "lucide-react";
 import { useAdmin } from "../lib/auth";
@@ -47,7 +49,7 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <div>
                 <h1 className="text-xl font-extrabold text-ink">Connect Firebase Web App</h1>
                 <p className="text-xs text-muted">
-                  Add your public Firebase web config keys in <code className="font-bold">admin-panel/.env</code> to go live.
+                  Add your public Firebase web config keys in <code className="font-bold">admin-panel/.env.local</code> to go live.
                 </p>
               </div>
             </div>
@@ -61,7 +63,7 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   onClick={() => {
                     navigator.clipboard?.writeText(
                       missingEnvKeys.map((k) => `${k}=`).join("\n") +
-                        `\nVITE_FIRESTORE_DATABASE_ID=${FIRESTORE_DATABASE_ID}\nVITE_SUPER_ADMIN_EMAIL=${SUPER_ADMIN_EMAIL}`
+                        `\nNEXT_PUBLIC_FIRESTORE_DATABASE_ID=${FIRESTORE_DATABASE_ID}\nNEXT_PUBLIC_SUPER_ADMIN_EMAIL=${SUPER_ADMIN_EMAIL}`
                     );
                     toast("Env template copied!");
                   }}
@@ -72,14 +74,14 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </div>
               <pre className="text-xs text-ink font-mono overflow-x-auto whitespace-pre-wrap">
                 {missingEnvKeys.map((k) => `${k}=<your_value>`).join("\n")}
-                {"\n"}VITE_FIRESTORE_DATABASE_ID={FIRESTORE_DATABASE_ID}
-                {"\n"}VITE_SUPER_ADMIN_EMAIL={SUPER_ADMIN_EMAIL}
+                {"\n"}NEXT_PUBLIC_FIRESTORE_DATABASE_ID={FIRESTORE_DATABASE_ID}
+                {"\n"}NEXT_PUBLIC_SUPER_ADMIN_EMAIL={SUPER_ADMIN_EMAIL}
               </pre>
             </div>
 
             <ol className="text-sm text-slate space-y-1.5 list-decimal list-inside">
               <li>Open Firebase Console → Project Settings → Your apps → Web App.</li>
-              <li>Copy <code className="font-mono text-xs bg-well px-1 rounded">.env.example</code> to <code className="font-mono text-xs bg-well px-1 rounded">.env</code> and paste those values.</li>
+              <li>Copy <code className="font-mono text-xs bg-well px-1 rounded">.env.example</code> to <code className="font-mono text-xs bg-well px-1 rounded">.env.local</code> and paste those values.</li>
               <li>Enable <strong>Google Sign-In</strong> in Firebase Authentication → Sign-in method.</li>
               <li>Restart <code className="font-mono text-xs bg-well px-1 rounded">npm run dev</code> and refresh this page.</li>
             </ol>

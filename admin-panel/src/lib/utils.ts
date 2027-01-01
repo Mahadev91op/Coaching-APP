@@ -230,3 +230,25 @@ export function parseMcqCsv(raw: string, startOrderIndex = 1): ParsedMcqRow[] {
   }
   return rows;
 }
+
+/**
+ * Escapes a single CSV value per RFC-4180 and neutralizes spreadsheet formula injection
+ * (=, +, -, @, tab, CR) so exported Orders/Students CSVs open safely in Excel and Sheets.
+ */
+export function toSafeCsvCell(value: unknown): string {
+  const raw = value == null ? "" : String(value);
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
+export function exportRowsToCsv(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<unknown>>
+) {
+  const headerLine = headers.map(toSafeCsvCell).join(",");
+  const bodyLines = rows.map((row) => row.map(toSafeCsvCell).join(","));
+  const csv = [headerLine, ...bodyLines].join("\r\n");
+  downloadTextFile(filename, `\uFEFF${csv}`, "text/csv;charset=utf-8");
+}
+

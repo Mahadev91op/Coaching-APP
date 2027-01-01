@@ -1,3 +1,5 @@
+"use client";
+
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
@@ -34,8 +36,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [authError, setAuthError] = useState("");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isDark, setIsDark] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
     try {
-      return localStorage.getItem("devsam_admin_theme") === "dark";
+      return window.localStorage.getItem("devsam_admin_theme") === "dark";
     } catch {
       return false;
     }

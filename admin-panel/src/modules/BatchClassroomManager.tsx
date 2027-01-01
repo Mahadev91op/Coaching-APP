@@ -1,16 +1,12 @@
+"use client";
+
 import React, { useEffect, useState } from "react";
 import {
   Plus,
-  Search,
   Edit3,
   Trash2,
-  FolderTree,
   Play,
-  Users,
-  HelpCircle,
-  CheckCircle2,
   X,
-  Upload,
 } from "lucide-react";
 import {
   collection,
@@ -57,8 +53,9 @@ import {
   Textarea,
 } from "../components/ui";
 import { McqTestsManager } from "./McqTestsManager";
+import { LegacyChaptersTab } from "./LegacyChaptersTab";
 
-type TabKey = "syllabus" | "live" | "tests";
+type TabKey = "syllabus" | "live" | "tests" | "legacy";
 
 export const BatchClassroomManager: React.FC<{
   batch: BatchItem;
@@ -436,12 +433,13 @@ export const BatchClassroomManager: React.FC<{
             <code className="font-mono text-slate">{batch.id}</code>
           </p>
         </div>
-        <div className="flex items-center gap-1 p-1 rounded-input border border-border-strong bg-well">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-input border border-border-strong bg-well">
           {(
             [
               ["syllabus", "Syllabus Tree"],
               ["live", `Live Classes (${liveSessions.filter((l) => l.status === "LIVE").length} Live)`],
               ["tests", "MCQ Tests"],
+              ["legacy", "Legacy Chapters"],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -861,6 +859,9 @@ export const BatchClassroomManager: React.FC<{
 
       {/* TAB 3: MCQ TESTS */}
       {tab === "tests" && <McqTestsManager batch={batch} subjects={subjects} />}
+
+      {/* TAB 4: LEGACY batch_chapters */}
+      {tab === "legacy" && <LegacyChaptersTab batch={batch} onMigrated={loadSubjects} />}
 
       {/* Subject Drawer */}
       <Drawer
