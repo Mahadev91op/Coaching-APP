@@ -52,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,12 +70,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AnnouncementItem
 import com.example.data.BatchItem
-import com.example.data.BatchTestItem
 import com.example.data.IstStreakCalculator
 import com.example.data.LiveSessionNode
 import com.example.data.PaymentConfig
 import com.example.data.PlaybackResumeEntry
 import com.example.data.SubjectNode
+import com.example.data.TestAttemptRecord
+import com.example.data.TestPaper
 import com.example.data.formatLectureDuration
 import com.example.ui.components.ClassroomSkeletonList
 import com.example.ui.components.EmptyStateCard
@@ -100,12 +102,16 @@ fun BatchClassroomScreen(
     continueWatchingEntry: PlaybackResumeEntry? = null,
     isLoadingSubjects: Boolean = false,
     isLoadingLive: Boolean = false,
+    isLoadingTests: Boolean = false,
+    testPapers: List<TestPaper> = emptyList(),
+    testAttempts: List<TestAttemptRecord> = emptyList(),
     hasUnreadAnnouncements: Boolean = false,
     onBack: () -> Unit,
     onOpenAnnouncements: () -> Unit,
     onOpenSubject: (SubjectNode) -> Unit,
     onResumeLecture: (PlaybackResumeEntry) -> Unit,
     onJoinLiveSession: (LiveSessionNode) -> Unit,
+    onStartTestPaper: (TestPaper) -> Unit = {},
     onNotify: (String) -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -251,7 +257,7 @@ fun BatchClassroomScreen(
                                     val badge = when (idx) {
                                         0 -> if (subjects.isNotEmpty()) " (${subjects.size})" else ""
                                         1 -> if (liveNowCount > 0) " ●" else if (liveSessions.isNotEmpty()) " (${liveSessions.size})" else ""
-                                        2 -> if (batch.tests.isNotEmpty()) " (${batch.tests.size})" else ""
+                                        2 -> if (testPapers.isNotEmpty()) " (${testPapers.size})" else ""
                                         else -> if (announcements.isNotEmpty()) " (${announcements.size})" else ""
                                     }
                                     Text(
@@ -314,12 +320,15 @@ fun BatchClassroomScreen(
                             },
                         )
                     }
-                    2 -> ClassroomTestsList(
-                        tests = batch.tests,
-                        onStartTest = { test ->
-                            onNotify("\"${test.title}\" — In-app MCQ test engine launches in Phase C!")
-                        },
-                    )
+                    2 -> if (isLoadingTests && testPapers.isEmpty()) {
+                        ClassroomSkeletonList(count = 3)
+                    } else {
+                        ClassroomTestsList(
+                            tests = testPapers,
+                            attempts = testAttempts,
+                            onStartTest = onStartTestPaper,
+                        )
+                    }
                     else -> ClassroomNoticesList(
                         announcements = announcements,
                         onOpenLink = { url -> openExternalUrl(url) },
@@ -603,15 +612,19 @@ private fun ClassroomLiveSessionsList(
 
 @Composable
 private fun ClassroomTestsList(
-    tests: List<BatchTestItem>,
-    onStartTest: (BatchTestItem) -> Unit,
+    tests: List<TestPaper>,
+    attempts: List<TestAttemptRecord>,
+    onStartTest: (TestPaper) -> Unit,
 ) {
+    val attemptsByTest = remember(attempts) {
+        attempts.groupBy { it.testId }
+    }
     if (tests.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
             EmptyStateCard(
                 icon = Icons.Outlined.Quiz,
                 title = "No tests scheduled yet",
-                description = "Weekly MCQ mocks and board papers will appear here in Phase C.",
+                description = "Weekly MCQ mocks and board objective papers will appear here.",
                 actionLabel = null,
                 onActionClick = null,
             )
@@ -623,82 +636,129 @@ private fun ClassroomTestsList(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Surface(
-                color = ApexTheme.colors.amber.background,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = "MCQ Test Engine (timer, negative marking, instant rank & result) unlocks next in Phase C.",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = ApexTheme.colors.amber.foreground,
-                    modifier = Modifier.padding(12.dp),
-                )
-            }
-        }
         items(tests, key = { it.id }, contentType = { "classroom_test" }) { test ->
+            val testHistory = attemptsByTest[test.id].orEmpty()
+            val bestPercent = testHistory.maxOfOrNull { it.percentScore }
+            val hasAttempted = testHistory.isNotEmpty()
             Surface(
                 color = ApexTheme.colors.cardSurface,
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, ApexTheme.colors.borderStrong),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onStartTest(test) }
+                    .testTag("classroom_test_card_${test.id}"),
             ) {
-                Row(
+                Column(
                     modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Surface(
-                        color = ApexTheme.colors.amber.background,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.size(46.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.Quiz,
-                                contentDescription = null,
-                                tint = ApexTheme.colors.amber.foreground,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            text = test.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        Surface(
+                            color = ApexTheme.colors.amber.background,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.size(46.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Schedule,
-                                contentDescription = null,
-                                tint = ApexTheme.colors.mutedText,
-                                modifier = Modifier.size(14.dp),
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Quiz,
+                                    contentDescription = null,
+                                    tint = ApexTheme.colors.amber.foreground,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (test.subjectName.isNotBlank()) {
+                                    Surface(color = ApexTheme.colors.primarySoft, shape = CircleShape) {
+                                        Text(
+                                            text = test.subjectName.uppercase(),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                                if (bestPercent != null) {
+                                    Surface(color = ApexTheme.colors.successSoft, shape = CircleShape) {
+                                        Text(
+                                            text = "BEST $bestPercent%",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = ApexTheme.colors.success,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
                             Text(
-                                text = "${test.questionsCount} Qs • ${test.durationMinutes} min • ${test.dateLabel}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ApexTheme.colors.mutedText,
+                                text = test.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Schedule,
+                                    contentDescription = null,
+                                    tint = ApexTheme.colors.mutedText,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "${test.totalQuestions} Qs • ${test.durationMinutes} min • ${test.markingLabel}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ApexTheme.colors.mutedText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
-                    Button(
-                        onClick = { onStartTest(test) },
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onBackground,
-                            contentColor = ApexTheme.colors.cardSurface,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                        modifier = Modifier.height(40.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Soon", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            text = if (hasAttempted) "${testHistory.size} attempt${if (testHistory.size > 1) "s" else ""} saved"
+                            else "${test.dateLabel} • Bilingual HI/EN",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = ApexTheme.colors.mutedText,
+                        )
+                        Button(
+                            onClick = { onStartTest(test) },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (hasAttempted) ApexTheme.colors.primarySoft else MaterialTheme.colorScheme.onBackground,
+                                contentColor = if (hasAttempted) MaterialTheme.colorScheme.primary else ApexTheme.colors.cardSurface,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .height(40.dp)
+                                .testTag("classroom_start_test_${test.id}"),
+                        ) {
+                            Text(
+                                text = if (hasAttempted) "Reattempt" else "Start Test",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
                     }
                 }
             }

@@ -1,0 +1,113 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Meta Astryx Semantic Tokens — Mirrored from DESIGN_RULES.md */
+:root {
+  --astryx-bg: #FAF8F4;
+  --astryx-well: #F4F2ED;
+  --astryx-card: #FFFFFF;
+  --astryx-border: #EAE7E0;
+  --astryx-border-strong: #D9D4C9;
+  --astryx-ink: #1A1815;
+  --astryx-slate: #453E35;
+  --astryx-muted: #6E655A;
+  --astryx-primary: #4F46E5;
+  --astryx-primary-soft: #EEF2FF;
+  --astryx-primary-ink: #3730A3;
+  --astryx-success: #16A34A;
+  --astryx-success-soft: #DCFCE7;
+  --astryx-warning: #B45309;
+  --astryx-warning-soft: #FEF3C7;
+  --astryx-danger: #BE123C;
+  --astryx-danger-soft: #FFE4E6;
+}
+
+.dark {
+  --astryx-bg: #12110E;
+  --astryx-well: #24211B;
+  --astryx-card: #1B1915;
+  --astryx-border: #353027;
+  --astryx-border-strong: #4A4338;
+  --astryx-ink: #F7F3EA;
+  --astryx-slate: #D6CEC0;
+  --astryx-muted: #A09686;
+  --astryx-primary: #818CF8;
+  --astryx-primary-soft: #262545;
+  --astryx-primary-ink: #C7D2FE;
+  --astryx-success: #22C55E;
+  --astryx-success-soft: #132F1E;
+  --astryx-warning: #F59E0B;
+  --astryx-warning-soft: #352710;
+  --astryx-danger: #FB7185;
+  --astryx-danger-soft: #3B1722;
+}
+
+@layer base {
+  body {
+    background-color: var(--astryx-bg);
+    color: var(--astryx-ink);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  button,
+  [role="button"] {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      opacity 160ms ease;
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom hairline scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--astryx-border-strong);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--astryx-muted);
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+@keyframes fadeUp {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-drawer-in {
+  animation: slideInRight 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-fade-up {
+  animation: fadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

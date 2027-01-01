@@ -87,9 +87,14 @@ import com.example.data.PendingRazorpayPayment
 import com.example.data.PlaybackResumeStore
 import com.example.data.RazorpayPaymentService
 import com.example.data.ReferralConfig
+import com.example.data.McqQuestion
+import com.example.data.NewChapterAlertItem
 import com.example.data.SeedCatalog
 import com.example.data.StandaloneNote
 import com.example.data.SubjectNode
+import com.example.data.TestAttemptRecord
+import com.example.data.TestPaper
+import com.example.data.TestRepository
 import com.example.data.InstalledUpiApp
 import com.example.data.ThemePreferences
 import com.example.data.UiState
@@ -115,6 +120,8 @@ import com.example.ui.screens.CoursesScreen
 import com.example.ui.screens.DemoVideoPlayerScreen
 import com.example.ui.screens.DynamicUpiQrScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.McqResultScreen
+import com.example.ui.screens.McqTestScreen
 import com.example.ui.screens.MyClassesScreen
 import com.example.ui.screens.NoteReaderScreen
 import com.example.ui.screens.NotesStoreScreen
@@ -583,6 +590,19 @@ private sealed interface BatchFlowOverlay {
     data class DemoVideo(val batch: BatchItem, val video: BatchDemoVideo) : BatchFlowOverlay
     data class NoteReader(val note: StandaloneNote) : BatchFlowOverlay
     data class Announcements(val batchId: String?) : BatchFlowOverlay
+    data class McqExam(
+        val batch: BatchItem,
+        val paper: TestPaper,
+        val questions: List<McqQuestion>,
+    ) : BatchFlowOverlay
+    data class McqResult(
+        val batch: BatchItem,
+        val paper: TestPaper,
+        val questions: List<McqQuestion>,
+        val attempt: TestAttemptRecord,
+        val isNewBest: Boolean,
+        val savedToCloud: Boolean,
+    ) : BatchFlowOverlay
     data object OrderSummary : BatchFlowOverlay
     data object ApplyCoupon : BatchFlowOverlay
     data object PaymentMethods : BatchFlowOverlay
@@ -615,6 +635,8 @@ private fun AuthenticatedAppShell(
     val context = LocalContext.current
     val batchRepo = remember(context) { BatchRepository(context.applicationContext) }
     val classroomRepo = remember(context) { ClassroomRepository(context.applicationContext) }
+    val testRepo = remember(context) { TestRepository(context.applicationContext) }
+    val testAttempts by testRepo.observeAttempts().collectAsStateWithLifecycle(initialValue = emptyList())
     val resumeStore = remember(context) { PlaybackResumeStore(context.applicationContext) }
     val resumeEntries by resumeStore.resumeEntries.collectAsStateWithLifecycle(initialValue = emptyMap())
     val downloadedPdfIds by resumeStore.downloadedPdfs.collectAsStateWithLifecycle(initialValue = emptyMap())
@@ -670,9 +692,13 @@ private fun AuthenticatedAppShell(
     var activeBatchFolders by remember { mutableStateOf<List<BatchSubjectFolder>>(emptyList()) }
     var activeClassroomSubjects by remember { mutableStateOf<List<SubjectNode>>(emptyList()) }
     var activeLiveSessions by remember { mutableStateOf<List<LiveSessionNode>>(emptyList()) }
+    var activeTestPapers by remember { mutableStateOf<List<TestPaper>>(emptyList()) }
     var homeLiveSession by remember { mutableStateOf<Pair<BatchItem, LiveSessionNode>?>(null) }
+    var newChapterAlerts by remember { mutableStateOf<List<NewChapterAlertItem>>(emptyList()) }
     var isClassroomSubjectsLoading by remember { mutableStateOf(false) }
     var isClassroomLiveLoading by remember { mutableStateOf(false) }
+    var isClassroomTestsLoading by remember { mutableStateOf(false) }
+    var isSubmittingMcq by remember { mutableStateOf(false) }
     var optimisticCompletedByBatch by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
     var activeBatchAnnouncements by remember { mutableStateOf<List<AnnouncementItem>>(emptyList()) }
     var coupons by remember { mutableStateOf<List<CouponItem>>(emptyList()) }
@@ -901,12 +927,15 @@ private fun AuthenticatedAppShell(
             is BatchFlowOverlay.BatchClassroom -> {
                 isClassroomSubjectsLoading = true
                 isClassroomLiveLoading = true
+                isClassroomTestsLoading = true
                 val legacy = batchRepo.loadBatchChapters(ov.batch.id)
                 activeBatchFolders = legacy
                 activeClassroomSubjects = classroomRepo.loadSubjects(ov.batch.id, legacy)
                 isClassroomSubjectsLoading = false
                 activeLiveSessions = classroomRepo.loadLiveSessions(ov.batch.id)
                 isClassroomLiveLoading = false
+                activeTestPapers = testRepo.loadTestPapers(ov.batch)
+                isClassroomTestsLoading = false
                 activeBatchAnnouncements = batchRepo.loadAnnouncements(ov.batch.id)
             }
             is BatchFlowOverlay.SubjectSyllabus -> {
@@ -930,22 +959,38 @@ private fun AuthenticatedAppShell(
         val enrolledList = batches.filter { it.id in enrolledBatchIds }
         if (enrolledList.isEmpty()) {
             homeLiveSession = null
+            newChapterAlerts = emptyList()
             return@LaunchedEffect
         }
         var found: Pair<BatchItem, LiveSessionNode>? = null
+        val discoveredChapters = mutableListOf<NewChapterAlertItem>()
         for (b in enrolledList.take(5)) {
             val sessions = classroomRepo.loadLiveSessions(b.id)
-            val live = sessions.firstOrNull { it.isLiveNow }
-            if (live != null) {
-                found = b to live
-                break
+            if (found == null) {
+                val live = sessions.firstOrNull { it.isLiveNow }
+                if (live != null) {
+                    found = b to live
+                }
+            } else if (!found.second.isLiveNow) {
+                val live = sessions.firstOrNull { it.isLiveNow }
+                if (live != null) found = b to live
             }
             if (found == null) {
                 val upcoming = sessions.firstOrNull { it.isUpcoming }
                 if (upcoming != null) found = b to upcoming
             }
+
+            // Collect NEW chapters from LRU-cached syllabus (zero extra Firestore writes, no 24h cap)
+            val subjects = classroomRepo.loadSubjects(b.id, emptyList())
+            for (sub in subjects.take(8)) {
+                val page = classroomRepo.loadChaptersPage(b.id, sub.id)
+                page.items.filter { it.isNew }.forEach { ch ->
+                    discoveredChapters.add(NewChapterAlertItem(b, sub, ch))
+                }
+            }
         }
         homeLiveSession = found
+        newChapterAlerts = discoveredChapters.sortedByDescending { it.chapter.releasedAtMillis }.take(12)
     }
 
     LaunchedEffect(launchOnBatchesTab) {
@@ -1116,7 +1161,10 @@ private fun AuthenticatedAppShell(
                                 continueWatchingEntry = latestResume,
                                 isLoadingSubjects = isClassroomSubjectsLoading,
                                 isLoadingLive = isClassroomLiveLoading,
-                                hasUnreadAnnouncements = hasUnreadAnnouncements,
+                                isLoadingTests = isClassroomTestsLoading,
+                                testPapers = activeTestPapers,
+                                testAttempts = testAttempts.filter { it.batchId == currentOverlay.batch.id },
+                                hasUnreadAnnouncements = hasUnreadAnnouncements || newChapterAlerts.any { it.batch.id == currentOverlay.batch.id },
                                 onBack = { overlay = null },
                                 onOpenAnnouncements = {
                                     announcementsReturnOverlay = currentOverlay
@@ -1148,6 +1196,20 @@ private fun AuthenticatedAppShell(
                                         playlist = listOf(liveLec),
                                         returnToSubject = null,
                                     )
+                                },
+                                onStartTestPaper = { paper ->
+                                    flowScope.launch {
+                                        val qs = testRepo.loadQuestions(currentOverlay.batch.id, paper.id)
+                                        if (qs.isEmpty()) {
+                                            viewModel.notify("No questions available for this test yet.")
+                                        } else {
+                                            overlay = BatchFlowOverlay.McqExam(
+                                                batch = currentOverlay.batch,
+                                                paper = paper.copy(totalQuestions = qs.size),
+                                                questions = qs,
+                                            )
+                                        }
+                                    }
                                 },
                                 onNotify = { msg -> viewModel.notify(msg) },
                             )
@@ -1270,6 +1332,18 @@ private fun AuthenticatedAppShell(
                             announcements = if (currentOverlay.batchId != null) activeBatchAnnouncements else allAnnouncements,
                             readIds = readAnnouncementIds,
                             isLoading = isAnnouncementsLoading && allAnnouncements.isEmpty(),
+                            newChapterAlerts = if (currentOverlay.batchId != null) {
+                                newChapterAlerts.filter { it.batch.id == currentOverlay.batchId }
+                            } else newChapterAlerts,
+                            onOpenNewChapter = { alert ->
+                                announcementsReturnOverlay = null
+                                flowScope.launch {
+                                    val legacy = batchRepo.loadBatchChapters(alert.batch.id)
+                                    activeBatchFolders = legacy
+                                    activeClassroomSubjects = classroomRepo.loadSubjects(alert.batch.id, legacy)
+                                    overlay = BatchFlowOverlay.SubjectSyllabus(alert.batch, alert.subject)
+                                }
+                            },
                             onMarkRead = { id ->
                                 flowScope.launch { announcementReadPrefs.markRead(id) }
                             },
@@ -1289,6 +1363,101 @@ private fun AuthenticatedAppShell(
                                     val b = batches.firstOrNull { it.id == bId }
                                     overlay = if (b != null) BatchFlowOverlay.BatchDetail(b) else null
                                 }
+                            },
+                        )
+
+                        is BatchFlowOverlay.McqExam -> McqTestScreen(
+                            batch = currentOverlay.batch,
+                            paper = currentOverlay.paper,
+                            questions = currentOverlay.questions,
+                            isSubmitting = isSubmittingMcq,
+                            onSubmit = { selectedAnswers, timeUsedSeconds ->
+                                if (isSubmittingMcq) return@McqTestScreen
+                                isSubmittingMcq = true
+                                val prevBest = testAttempts
+                                    .filter { it.testId == currentOverlay.paper.id }
+                                    .maxOfOrNull { it.percentScore } ?: -1L
+                                flowScope.launch {
+                                    val result = testRepo.submitAttempt(
+                                        paper = currentOverlay.paper,
+                                        questions = currentOverlay.questions,
+                                        selectedAnswers = selectedAnswers,
+                                        timeTakenSeconds = timeUsedSeconds,
+                                        currentBestPercent = prevBest.coerceAtLeast(0L),
+                                        batchTitle = currentOverlay.batch.title,
+                                    )
+                                    isSubmittingMcq = false
+                                    result.onSuccess { record ->
+                                        overlay = BatchFlowOverlay.McqResult(
+                                            batch = currentOverlay.batch,
+                                            paper = currentOverlay.paper,
+                                            questions = currentOverlay.questions,
+                                            attempt = record,
+                                            isNewBest = record.percentScore > prevBest,
+                                            savedToCloud = true,
+                                        )
+                                    }.onFailure { err ->
+                                        // Fallback local result so students never lose their exam feedback
+                                        var correct = 0
+                                        var wrong = 0
+                                        var skipped = 0
+                                        currentOverlay.questions.forEachIndexed { idx, q ->
+                                            val picked = selectedAnswers.getOrNull(idx) ?: -1
+                                            when {
+                                                picked < 0 -> skipped++
+                                                picked == q.correctIndex -> correct++
+                                                else -> wrong++
+                                            }
+                                        }
+                                        val score = (correct * currentOverlay.paper.marksPerQuestion) - (wrong * currentOverlay.paper.negativeMarks)
+                                        val maxMarks = (currentOverlay.questions.size * currentOverlay.paper.marksPerQuestion).coerceAtLeast(1.0)
+                                        val pct = ((score.coerceAtLeast(0.0) / maxMarks) * 100.0).toLong().coerceIn(0L, 100L)
+                                        val localAttempt = TestAttemptRecord(
+                                            id = "local_${System.currentTimeMillis()}",
+                                            testId = currentOverlay.paper.id,
+                                            batchId = currentOverlay.batch.id,
+                                            testTitle = currentOverlay.paper.title,
+                                            totalQuestions = currentOverlay.questions.size,
+                                            answeredCount = correct + wrong,
+                                            correctCount = correct,
+                                            wrongCount = wrong,
+                                            skippedCount = skipped,
+                                            scoreMarks = score,
+                                            maxMarks = maxMarks,
+                                            percentScore = pct,
+                                            timeTakenSeconds = timeUsedSeconds,
+                                            selectedAnswers = selectedAnswers,
+                                        )
+                                        viewModel.notify(err.message ?: "Saved locally (offline).")
+                                        overlay = BatchFlowOverlay.McqResult(
+                                            batch = currentOverlay.batch,
+                                            paper = currentOverlay.paper,
+                                            questions = currentOverlay.questions,
+                                            attempt = localAttempt,
+                                            isNewBest = pct > prevBest,
+                                            savedToCloud = false,
+                                        )
+                                    }
+                                }
+                            },
+                            onBack = { overlay = BatchFlowOverlay.BatchClassroom(currentOverlay.batch) },
+                        )
+
+                        is BatchFlowOverlay.McqResult -> McqResultScreen(
+                            paper = currentOverlay.paper,
+                            questions = currentOverlay.questions,
+                            attempt = currentOverlay.attempt,
+                            isNewBest = currentOverlay.isNewBest,
+                            savedToCloud = currentOverlay.savedToCloud,
+                            onReattempt = {
+                                overlay = BatchFlowOverlay.McqExam(
+                                    batch = currentOverlay.batch,
+                                    paper = currentOverlay.paper,
+                                    questions = currentOverlay.questions,
+                                )
+                            },
+                            onBackToClassroom = {
+                                overlay = BatchFlowOverlay.BatchClassroom(currentOverlay.batch)
                             },
                         )
 
@@ -1609,9 +1778,12 @@ private fun AuthenticatedAppShell(
                                 enrolledBatchIds = enrolledBatchIds,
                                 bookmarkedIds = bookmarkedIds,
                                 isBatchesLoading = isBatchesLoading,
-                                hasUnreadAnnouncements = hasUnreadAnnouncements || (homeLiveSession?.second?.isLiveNow == true),
+                                hasUnreadAnnouncements = hasUnreadAnnouncements ||
+                                    (homeLiveSession?.second?.isLiveNow == true) ||
+                                    newChapterAlerts.isNotEmpty(),
                                 featuredLiveSession = homeLiveSession,
                                 continueWatchingEntry = homeContinueEntry,
+                                newChapterAlert = newChapterAlerts.firstOrNull(),
                                 onOpenMenu = { flowScope.launch { drawerState.open() } },
                                 onOpenAnnouncements = { overlay = BatchFlowOverlay.Announcements(null) },
                                 onChangeGoal = onChangeGoal,
@@ -1655,6 +1827,14 @@ private fun AuthenticatedAppShell(
                                                 overlay = BatchFlowOverlay.BatchClassroom(batch)
                                             }
                                         }
+                                    }
+                                },
+                                onOpenNewChapter = { alert ->
+                                    flowScope.launch {
+                                        val legacy = batchRepo.loadBatchChapters(alert.batch.id)
+                                        activeBatchFolders = legacy
+                                        activeClassroomSubjects = classroomRepo.loadSubjects(alert.batch.id, legacy)
+                                        overlay = BatchFlowOverlay.SubjectSyllabus(alert.batch, alert.subject)
                                     }
                                 },
                                 onToggleBatchBookmark = viewModel::toggleBatchBookmark,

@@ -26,8 +26,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Schedule
@@ -62,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.AnnouncementItem
 import com.example.data.IstStreakCalculator
+import com.example.data.NewChapterAlertItem
 import com.example.ui.components.AnnouncementsSkeletonList
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.theme.ApexTheme
@@ -72,6 +75,8 @@ fun AnnouncementsScreen(
     announcements: List<AnnouncementItem>,
     readIds: Set<String> = emptySet(),
     isLoading: Boolean = false,
+    newChapterAlerts: List<NewChapterAlertItem> = emptyList(),
+    onOpenNewChapter: (NewChapterAlertItem) -> Unit = {},
     onMarkRead: (String) -> Unit = {},
     onMarkAllRead: (List<String>) -> Unit = {},
     onBack: () -> Unit,
@@ -103,16 +108,23 @@ fun AnnouncementsScreen(
             )
     }
 
-    val availableFilters = remember(activeAnnouncements) {
+    val availableFilters = remember(activeAnnouncements, newChapterAlerts) {
         val order = listOf("Live", "Important", "Batch Updates", "Updates")
         val present = activeAnnouncements.map { it.resolvedCategory }.distinct()
-        listOf("All") + order.filter { it in present }
+        val withNew = if (newChapterAlerts.isNotEmpty()) listOf("New Chapters") else emptyList()
+        listOf("All") + withNew + order.filter { it in present }
     }
     val effectiveFilter = if (selectedFilter in availableFilters) selectedFilter else "All"
 
     val visibleAnnouncements = remember(activeAnnouncements, effectiveFilter) {
-        if (effectiveFilter == "All") activeAnnouncements
-        else activeAnnouncements.filter { it.resolvedCategory == effectiveFilter }
+        when (effectiveFilter) {
+            "All" -> activeAnnouncements
+            "New Chapters" -> emptyList()
+            else -> activeAnnouncements.filter { it.resolvedCategory == effectiveFilter }
+        }
+    }
+    val visibleChapterAlerts = remember(newChapterAlerts, effectiveFilter) {
+        if (effectiveFilter == "All" || effectiveFilter == "New Chapters") newChapterAlerts else emptyList()
     }
 
     val unreadActiveIds = remember(activeAnnouncements, readIds) {
@@ -149,7 +161,11 @@ fun AnnouncementsScreen(
                         )
                         Text(
                             text = if (isLoading) "Syncing live notices…"
-                            else "${activeAnnouncements.size} active • ${unreadActiveIds.size} unread",
+                            else buildString {
+                                append("${activeAnnouncements.size} active")
+                                if (newChapterAlerts.isNotEmpty()) append(" • ${newChapterAlerts.size} new chapters")
+                                else append(" • ${unreadActiveIds.size} unread")
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = ApexTheme.colors.mutedText,
@@ -236,7 +252,30 @@ fun AnnouncementsScreen(
                     }
                 }
 
-                if (visibleAnnouncements.isEmpty()) {
+                if (visibleChapterAlerts.isNotEmpty()) {
+                    item(key = "new_chapters_header") {
+                        Text(
+                            text = "New Chapters Uploaded",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                        )
+                    }
+                    items(
+                        items = visibleChapterAlerts,
+                        key = { "new_ch_${it.batch.id}_${it.subject.id}_${it.chapter.id}" },
+                        contentType = { "new_chapter_alert" },
+                    ) { alert ->
+                        NewChapterAlertCard(
+                            alert = alert,
+                            onClick = { onOpenNewChapter(alert) },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                }
+
+                if (visibleAnnouncements.isEmpty() && visibleChapterAlerts.isEmpty()) {
                     item(key = "announcements_empty") {
                         Box(
                             modifier = Modifier
@@ -277,6 +316,92 @@ fun AnnouncementsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NewChapterAlertCard(
+    alert: NewChapterAlertItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = ApexTheme.colors.cardSurface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.2.dp, ApexTheme.colors.success.copy(alpha = 0.45f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .testTag("new_chapter_alert_${alert.chapter.id}"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ApexTheme.colors.successSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MenuBook,
+                    contentDescription = "New chapter",
+                    tint = ApexTheme.colors.success,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Surface(color = ApexTheme.colors.successSoft, shape = CircleShape) {
+                        Text(
+                            text = "NEW CHAPTER",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ApexTheme.colors.success,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        )
+                    }
+                    Text(
+                        text = alert.subject.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = ApexTheme.colors.mutedText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = alert.chapter.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${alert.batch.title} • Open Syllabus",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Open syllabus",
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

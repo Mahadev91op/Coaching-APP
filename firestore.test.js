@@ -548,3 +548,161 @@ test("Enrollment 500-lesson cap, IST streak format, and BATCH bookmark validatio
   );
 });
 
+test("Batch tests/questions are read-only for signed-in users and test_attempts are immutable owner-only", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 1000);
+
+  // Tests & questions read-only rules
+  await assertFails(
+    unauthDb.collection("batches").doc("jeet_bihar_12_arts").collection("tests").get()
+  );
+  await assertSucceeds(
+    aliceDb.collection("batches").doc("jeet_bihar_12_arts").collection("tests").get()
+  );
+  await assertSucceeds(
+    aliceDb
+      .collection("batches")
+      .doc("jeet_bihar_12_arts")
+      .collection("tests")
+      .doc("tst_hist_01")
+      .collection("questions")
+      .get()
+  );
+  await assertFails(
+    aliceDb
+      .collection("batches")
+      .doc("jeet_bihar_12_arts")
+      .collection("tests")
+      .doc("tst_fake")
+      .set({ title: "Tampered" })
+  );
+
+  // Owner creates immutable attempt
+  const validAttempt = {
+    testId: "tst_hist_01",
+    batchId: "jeet_bihar_12_arts",
+    testTitle: "History Objective Mock",
+    totalQuestions: 10,
+    answeredCount: 9,
+    correctCount: 8,
+    wrongCount: 1,
+    skippedCount: 1,
+    scoreMarks: 7.75,
+    maxMarks: 10,
+    percentScore: 78,
+    timeTakenSeconds: 420,
+    selectedAnswers: [0, 1, 2, 0, -1, 3, 1, 0, 2, 1],
+    createdAt: now,
+  };
+  await assertSucceeds(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("test_attempts")
+      .doc("att_001")
+      .set(validAttempt)
+  );
+
+  // Cross-user read & owner update/delete denied
+  await assertFails(
+    bobDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("test_attempts")
+      .doc("att_001")
+      .get()
+  );
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("test_attempts")
+      .doc("att_001")
+      .update({ percentScore: 100 })
+  );
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("test_attempts")
+      .doc("att_001")
+      .delete()
+  );
+
+  // Invalid score > 100 denied
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("test_attempts")
+      .doc("att_bad")
+      .set({ ...validAttempt, percentScore: 120 })
+  );
+});
+
+test("Verified admin allowlist grants full CMS control while blocking unverified emails and keeping admin_secrets locked", async () => {
+  const superAdminDb = testEnv
+    .authenticatedContext("super_uid", {
+      email: "mahadevtanti191@gmail.com",
+      email_verified: true,
+    })
+    .firestore();
+  const unverifiedAdminDb = testEnv
+    .authenticatedContext("spoof_uid", {
+      email: "mahadevtanti191@gmail.com",
+      email_verified: false,
+    })
+    .firestore();
+  const delegatedAdminDb = testEnv
+    .authenticatedContext("teacher_uid", {
+      email: "teacher@devsamacademy.in",
+      email_verified: true,
+    })
+    .firestore();
+  const studentDb = testEnv
+    .authenticatedContext(ALICE_UID, {
+      email: "student@example.com",
+      email_verified: true,
+    })
+    .firestore();
+
+  // Unverified spoofed email cannot manage batches or admins
+  await assertFails(
+    unverifiedAdminDb.collection("batches").doc("b_new").set({ title: "Spoof" })
+  );
+  await assertFails(
+    unverifiedAdminDb.collection("admins").doc("evil@x.com").set({ isActive: true })
+  );
+
+  // Super admin can add delegated admin and write catalog
+  await assertSucceeds(
+    superAdminDb.collection("admins").doc("teacher@devsamacademy.in").set({
+      email: "teacher@devsamacademy.in",
+      role: "EDITOR",
+      isActive: true,
+    })
+  );
+  await assertSucceeds(
+    delegatedAdminDb.collection("batches").doc("jeet_bihar_12_arts").set({
+      title: "Jeet Crash Course Class 12",
+      isEnabled: true,
+    })
+  );
+  await assertSucceeds(
+    delegatedAdminDb.collection("orders").doc("ord_001").set({
+      userId: ALICE_UID,
+      status: "APPROVED",
+    })
+  );
+  // Delegated admin cannot modify /admins allowlist
+  await assertFails(
+    delegatedAdminDb.collection("admins").doc("other@x.com").set({ isActive: true })
+  );
+  // Student cannot read /admins list
+  await assertFails(studentDb.collection("admins").get());
+  // Even super admin cannot read or write /admin_secrets from browser
+  await assertFails(superAdminDb.collection("admin_secrets").doc("razorpay").get());
+  await assertFails(superAdminDb.collection("admin_secrets").doc("razorpay").set({ k: "v" }));
+});

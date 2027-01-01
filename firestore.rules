@@ -17,6 +17,25 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isSuperAdmin() {
+      return isSignedIn() &&
+             ('email_verified' in request.auth.token) &&
+             request.auth.token.email_verified == true &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email.lower() == 'mahadevtanti191@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (
+        isSignedIn() &&
+        ('email_verified' in request.auth.token) &&
+        request.auth.token.email_verified == true &&
+        ('email' in request.auth.token) &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())).data.isActive == true
+      );
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -80,6 +99,24 @@ service cloud.firestore {
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
+    function isValidTestAttempt(data) {
+      return data.testId is string && isValidId(data.testId) &&
+             data.batchId is string && isValidId(data.batchId) &&
+             data.testTitle is string && data.testTitle.size() >= 1 && data.testTitle.size() <= 160 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 300 &&
+             data.answeredCount is int && data.answeredCount >= 0 && data.answeredCount <= data.totalQuestions &&
+             data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalQuestions &&
+             data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= data.totalQuestions &&
+             data.skippedCount is int && data.skippedCount >= 0 && data.skippedCount <= data.totalQuestions &&
+             data.scoreMarks is number && data.scoreMarks >= -300 && data.scoreMarks <= 1500 &&
+             data.maxMarks is number && data.maxMarks >= 1 && data.maxMarks <= 1500 &&
+             data.percentScore is int && data.percentScore >= 0 && data.percentScore <= 100 &&
+             data.timeTakenSeconds is int && data.timeTakenSeconds >= 0 && data.timeTakenSeconds <= 28800 &&
+             data.selectedAnswers is list && data.selectedAnswers.size() <= 300 &&
+             (data.selectedAnswers.size() == 0 || data.selectedAnswers[0] is int) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
     function isValidOrder(data) {
       return data.userId is string && data.userId == request.auth.uid &&
              data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
@@ -115,85 +152,112 @@ service cloud.firestore {
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
+    // --- 0. Verified Admin Allowlist (Keyed by lowercase email) ---
+    match /admins/{adminEmail} {
+      allow get: if isAdmin() || (
+        isSignedIn() &&
+        ('email_verified' in request.auth.token) &&
+        request.auth.token.email_verified == true &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email.lower() == adminEmail
+      );
+      allow list: if isAdmin();
+      allow create, update, delete: if isSuperAdmin();
+    }
+
     // --- 1. Shared Read-Only Catalog Collections (Zero PII) ---
-    // Managed externally via Admin SDK / Admin Web Panel. Clients have read-only access.
+    // Managed via Admin Web Panel (verified isAdmin()) or Admin SDK. Students have read-only access.
     match /goal_catalog/{docId} {
       allow get: if isValidId(docId) && docId == 'main';
       allow list: if false;
-      allow write: if false;
+      allow write: if isAdmin();
     }
 
     match /courses/{courseId} {
-      allow get: if isSignedIn() && isValidId(courseId);
-      allow list: if isSignedIn();
-      allow write: if false;
+      allow get: if isValidId(courseId);
+      allow list: if true;
+      allow write: if isAdmin();
     }
 
     match /standaloneNotes/{noteId} {
-      allow get: if isSignedIn() && isValidId(noteId);
-      allow list: if isSignedIn();
-      allow write: if false;
+      allow get: if isValidId(noteId);
+      allow list: if true;
+      allow write: if isAdmin();
     }
 
     match /batches/{batchId} {
-      allow get: if isSignedIn() && isValidId(batchId);
-      allow list: if isSignedIn();
-      allow write: if false;
+      allow get: if isValidId(batchId);
+      allow list: if true;
+      allow write: if isAdmin();
 
-      // Normalized high-scale Classroom syllabus subcollections (read-only for students)
+      // Normalized high-scale Classroom syllabus subcollections
+      // Public metadata (subjects/chapters/live_sessions) readable for guest previews;
+      // Paid lecture streams and MCQ tests/answer keys remain auth-gated.
       match /subjects/{subjectId} {
-        allow get: if isSignedIn() && isValidId(batchId) && isValidId(subjectId);
-        allow list: if isSignedIn() && isValidId(batchId);
-        allow write: if false;
+        allow get: if isValidId(batchId) && isValidId(subjectId);
+        allow list: if isValidId(batchId);
+        allow write: if isAdmin();
 
         match /chapters/{chapterId} {
-          allow get: if isSignedIn() && isValidId(batchId) && isValidId(subjectId) && isValidId(chapterId);
-          allow list: if isSignedIn() && isValidId(batchId) && isValidId(subjectId);
-          allow write: if false;
+          allow get: if isValidId(batchId) && isValidId(subjectId) && isValidId(chapterId);
+          allow list: if isValidId(batchId) && isValidId(subjectId);
+          allow write: if isAdmin();
 
           match /lectures/{lectureId} {
             allow get: if isSignedIn() && isValidId(batchId) && isValidId(subjectId) && isValidId(chapterId) && isValidId(lectureId);
             allow list: if isSignedIn() && isValidId(batchId) && isValidId(subjectId) && isValidId(chapterId);
-            allow write: if false;
+            allow write: if isAdmin();
           }
         }
       }
 
       match /live_sessions/{sessionId} {
-        allow get: if isSignedIn() && isValidId(batchId) && isValidId(sessionId);
+        allow get: if isValidId(batchId) && isValidId(sessionId);
+        allow list: if isValidId(batchId);
+        allow write: if isAdmin();
+      }
+
+      match /tests/{testId} {
+        allow get: if isSignedIn() && isValidId(batchId) && isValidId(testId);
         allow list: if isSignedIn() && isValidId(batchId);
-        allow write: if false;
+        allow write: if isAdmin();
+
+        match /questions/{questionId} {
+          allow get: if isSignedIn() && isValidId(batchId) && isValidId(testId) && isValidId(questionId);
+          allow list: if isSignedIn() && isValidId(batchId) && isValidId(testId);
+          allow write: if isAdmin();
+        }
       }
     }
 
     match /batch_chapters/{docId} {
-      allow get: if isSignedIn() && isValidId(docId);
-      allow list: if isSignedIn();
-      allow write: if false;
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow write: if isAdmin();
     }
 
     match /announcements/{docId} {
-      allow get: if isSignedIn() && isValidId(docId);
-      allow list: if isSignedIn();
-      allow write: if false;
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow write: if isAdmin();
     }
 
     match /coupons/{code} {
       allow get: if isSignedIn() && isValidId(code);
       allow list: if isSignedIn();
-      allow write: if false;
+      allow write: if isAdmin();
     }
 
     match /payment_config/{docId} {
       allow get: if isSignedIn() && isValidId(docId) && docId == 'main';
       allow list: if false;
-      allow write: if false;
+      allow write: if isAdmin();
     }
 
     match /referral_config/{docId} {
       allow get: if isSignedIn() && isValidId(docId) && docId == 'main';
       allow list: if false;
-      allow write: if false;
+      allow write: if isAdmin();
     }
 
     // Server-only vault for rotatable secrets (e.g., Razorpay key secret & webhook secret).
@@ -202,10 +266,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // --- 2. Private User Profile (Contains PII: Strictly Owner-Only) ---
+    // --- 2. Private User Profile (Contains PII: Strictly Owner-Only or Verified Admin) ---
     match /users/{userId} {
-      allow get: if isOwner(userId) && isValidId(userId);
-      allow list: if false;
+      allow get: if (isOwner(userId) && isValidId(userId)) || isAdmin();
+      allow list: if isAdmin();
 
       allow create: if isOwner(userId) &&
                        isValidId(userId) &&
@@ -240,10 +304,11 @@ service cloud.firestore {
 
       // --- 2a. User Enrollments & Study Progress Subcollection ---
       match /enrollments/{itemId} {
-        allow get: if isOwner(userId) && isValidId(itemId);
-        allow list: if isOwner(userId);
+        allow get: if (isOwner(userId) && isValidId(itemId)) || isAdmin();
+        allow list: if isOwner(userId) || isAdmin();
 
-        allow create: if isOwner(userId) &&
+        allow create: if isAdmin() || (
+                         isOwner(userId) &&
                          isValidId(itemId) &&
                          incoming().itemId == itemId &&
                          incoming().keys().hasAll([
@@ -255,9 +320,10 @@ service cloud.firestore {
                            'completedDppIds', 'lastLessonId', 'progressPercent',
                            'quizScore', 'enrolledAt', 'updatedAt'
                          ]) &&
-                         isValidEnrollment(incoming());
+                         isValidEnrollment(incoming()));
 
-        allow update: if isOwner(userId) &&
+        allow update: if isAdmin() || (
+                         isOwner(userId) &&
                          isValidId(itemId) &&
                          isValidEnrollment(incoming()) &&
                          incoming().itemId == existing().itemId &&
@@ -266,9 +332,9 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'completedLessonIds', 'completedDppIds', 'lastLessonId',
                            'progressPercent', 'quizScore', 'updatedAt'
-                         ]);
+                         ]));
 
-        allow delete: if isOwner(userId) && isValidId(itemId);
+        allow delete: if (isOwner(userId) && isValidId(itemId)) || isAdmin();
       }
 
       // --- 2b. User Note Bookmarks Subcollection ---
@@ -286,12 +352,36 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isOwner(userId) && isValidId(noteId);
       }
+
+      // --- 2c. User MCQ Test Attempts (Immutable Owner-Isolated History; Admin Read) ---
+      match /test_attempts/{attemptId} {
+        allow get: if (isOwner(userId) && isValidId(attemptId)) || isAdmin();
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(attemptId) &&
+                         incoming().keys().hasAll([
+                           'testId', 'batchId', 'testTitle', 'totalQuestions',
+                           'answeredCount', 'correctCount', 'wrongCount', 'skippedCount',
+                           'scoreMarks', 'maxMarks', 'percentScore', 'timeTakenSeconds',
+                           'selectedAnswers', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'testId', 'batchId', 'testTitle', 'totalQuestions',
+                           'answeredCount', 'correctCount', 'wrongCount', 'skippedCount',
+                           'scoreMarks', 'maxMarks', 'percentScore', 'timeTakenSeconds',
+                           'selectedAnswers', 'createdAt'
+                         ]) &&
+                         isValidTestAttempt(incoming());
+
+        allow update, delete: if false;
+      }
     }
 
     // --- 3. Orders (Manual UPI + UTR Verification) ---
     match /orders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId) && existing().userId == request.auth.uid;
-      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow get: if (isSignedIn() && isValidId(orderId) && existing().userId == request.auth.uid) || isAdmin();
+      allow list: if (isSignedIn() && existing().userId == request.auth.uid) || isAdmin();
 
       // Students can only submit orders with PENDING_VERIFICATION or PAYMENT_PENDING status (never self-approve)
       allow create: if isSignedIn() &&
@@ -312,13 +402,13 @@ service cloud.firestore {
                        ]) &&
                        isValidOrder(incoming());
 
-      allow update, delete: if false;
+      allow update, delete: if isAdmin();
     }
 
     // --- 4. Referrals (50% Discount Codes) ---
     match /referrals/{code} {
       allow get: if isSignedIn() && isValidId(code);
-      allow list: if isSignedIn() && existing().ownerUserId == request.auth.uid;
+      allow list: if (isSignedIn() && existing().ownerUserId == request.auth.uid) || isAdmin();
 
       allow create: if isSignedIn() &&
                        isValidId(code) &&
@@ -334,7 +424,7 @@ service cloud.firestore {
                        ]) &&
                        isValidReferral(incoming());
 
-      allow update, delete: if false;
+      allow update, delete: if isAdmin();
     }
   }
 }

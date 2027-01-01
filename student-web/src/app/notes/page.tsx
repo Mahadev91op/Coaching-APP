@@ -1,0 +1,201 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Bookmark, CheckCircle2, FileText, Search, Star } from "lucide-react";
+import { collection, getDocs } from "firebase/firestore";
+import { getClientDb } from "@/lib/firebase";
+import { useApp } from "@/lib/store";
+import type { StandaloneNote } from "@/lib/types";
+import { formatInr, isSafeHttpUrl } from "@/lib/utils";
+import { Badge, Card, EmptyState, Input, SectionHeader, SkeletonGrid } from "@/components/ui";
+
+export default function NotesStorePage() {
+  const { isEnrolled, isBookmarked, toggleBookmark } = useApp();
+  const [notes, setNotes] = useState<StandaloneNote[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [priceTab, setPriceTab] = useState<"ALL" | "FREE" | "PAID">("ALL");
+
+  useEffect(() => {
+    const db = getClientDb();
+    if (!db) {
+      setLoading(false);
+      return;
+    }
+    getDocs(collection(db, "standaloneNotes"))
+      .then((snap) => {
+        const rows = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<StandaloneNote, "id">) }))
+          .filter((n) => n.isEnabled !== false)
+          .sort((a, b) => a.title.localeCompare(b.title));
+        setNotes(rows);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return notes.filter((n) => {
+      if (priceTab === "FREE" && (n.priceInr || 0) > 0) return false;
+      if (priceTab === "PAID" && (n.priceInr || 0) <= 0) return false;
+      if (!q) return true;
+      return (
+        n.title.toLowerCase().includes(q) ||
+        (n.subject || "").toLowerCase().includes(q) ||
+        (n.category || "").toLowerCase().includes(q) ||
+        (n.chapterTitle || "").toLowerCase().includes(q)
+      );
+    });
+  }, [notes, search, priceTab]);
+
+  return (
+    <div className="space-y-6 animate-fade-up">
+      <SectionHeader
+        title="Notes Store"
+        subtitle="Handwritten PDFs, formula sheets, and image revision packs synced to your account."
+      />
+
+      <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Input
+            placeholder="Search subject, chapter, or note title..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        <div className="flex items-center gap-1.5">
+          {(["ALL", "FREE", "PAID"] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setPriceTab(t)}
+              className={`h-9 px-3.5 rounded-full text-xs font-bold border transition ${
+                priceTab === t
+                  ? "bg-ink text-card border-ink"
+                  : "bg-card text-slate border-border-strong hover:bg-well"
+              }`}
+            >
+              {t === "ALL" ? `All (${notes.length})` : t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loading ? (
+        <SkeletonGrid count={6} />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={<FileText className="w-6 h-6" />}
+          title="No notes found"
+          description="Try clearing your search or switching tabs to browse all available study notes."
+        />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filtered.map((n) => {
+            const unlocked = (n.priceInr || 0) <= 0 || isEnrolled(n.id);
+            const saved = isBookmarked(n.id);
+            return (
+              <Card key={n.id} padded={false} className="overflow-hidden flex flex-col">
+                <Link href={`/notes/${n.id}`} className="relative h-40 bg-well block">
+                  {isSafeHttpUrl(n.coverUrl) ? (
+                    <img
+                      src={n.coverUrl}
+                      alt={n.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full astryx-hero-grid flex items-center justify-center text-brand">
+                      <FileText className="w-10 h-10 opacity-70" />
+                    </div>
+                  )}
+                  <div className="absolute top-3 left-3 flex gap-1.5">
+                    <Badge tone={n.fileType === "image" ? "warning" : "brand"}>
+                      {(n.fileType || "pdf").toUpperCase()}
+                    </Badge>
+                    {unlocked && (
+                      <Badge tone="success">
+                        <CheckCircle2 className="w-3 h-3" /> {n.priceInr <= 0 ? "Free" : "Unlocked"}
+                      </Badge>
+                    )}
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void toggleBookmark({
+                        noteId: n.id,
+                        title: n.title,
+                        subject: n.subject || "Notes",
+                        itemType: "NOTE",
+                        subtitle: n.chapterTitle,
+                        bannerUrl: n.coverUrl,
+                      });
+                    }}
+                    aria-label="Bookmark note"
+                    className={`absolute top-3 right-3 w-9 h-9 rounded-full border flex items-center justify-center ${
+                      saved
+                        ? "bg-brand text-white border-brand"
+                        : "bg-card/90 text-ink border-border-strong"
+                    }`}
+                  >
+                    <Bookmark className={`w-4 h-4 ${saved ? "fill-current" : ""}`} />
+                  </button>
+                </Link>
+
+                <div className="p-4 flex-1 flex flex-col">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-brand">
+                    {n.subject} • {n.category}
+                  </p>
+                  <Link href={`/notes/${n.id}`}>
+                    <h3 className="text-base font-extrabold text-ink mt-1 line-clamp-2 hover:text-brand">
+                      {n.title}
+                    </h3>
+                  </Link>
+                  <div className="flex items-center gap-2 text-xs text-muted mt-1.5 tabular-nums">
+                    <span>{n.pageCount} pages</span>
+                    <span>•</span>
+                    <span>{n.medium}</span>
+                    {n.rating > 0 && (
+                      <>
+                        <span>•</span>
+                        <span className="inline-flex items-center gap-0.5 text-warning font-bold">
+                          <Star className="w-3 h-3 fill-current" /> {n.rating}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <div className="mt-auto pt-3.5 border-t border-border flex items-center justify-between gap-2">
+                    <div className="tabular-nums">
+                      {n.priceInr <= 0 ? (
+                        <span className="text-base font-extrabold text-success">Free</span>
+                      ) : (
+                        <>
+                          <span className="text-lg font-extrabold text-ink">
+                            {formatInr(n.priceInr)}
+                          </span>
+                          {n.mrpInr > n.priceInr && (
+                            <span className="text-xs text-muted line-through ml-1.5">
+                              {formatInr(n.mrpInr)}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    <Link
+                      href={`/notes/${n.id}`}
+                      className="press-scale h-9 px-3.5 rounded-lg bg-ink text-card text-xs font-extrabold inline-flex items-center"
+                    >
+                      {unlocked ? "Read Note" : "Preview / Buy"}
+                    </Link>
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.School
@@ -87,6 +88,7 @@ import com.example.data.Enrollment
 import com.example.data.IstStreakCalculator
 import com.example.data.LegalTopic
 import com.example.data.LiveSessionNode
+import com.example.data.NewChapterAlertItem
 import com.example.data.PlaybackResumeEntry
 import com.example.data.formatLectureDuration
 import com.example.ui.components.AsyncDrawableImage
@@ -126,6 +128,7 @@ fun HomeScreen(
     hasUnreadAnnouncements: Boolean = false,
     featuredLiveSession: Pair<BatchItem, LiveSessionNode>? = null,
     continueWatchingEntry: PlaybackResumeEntry? = null,
+    newChapterAlert: NewChapterAlertItem? = null,
     onOpenMenu: () -> Unit,
     onOpenAnnouncements: () -> Unit,
     onChangeGoal: () -> Unit,
@@ -137,6 +140,7 @@ fun HomeScreen(
     onEnterClassroom: (BatchItem) -> Unit = onOpenBatchDetail,
     onJoinLiveSession: (BatchItem, LiveSessionNode) -> Unit = { _, _ -> },
     onResumeLecture: (PlaybackResumeEntry) -> Unit = {},
+    onOpenNewChapter: (NewChapterAlertItem) -> Unit = {},
     onToggleBatchBookmark: (BatchItem) -> Unit = {},
     onOpenLegal: (LegalTopic) -> Unit,
 ) {
@@ -282,6 +286,16 @@ fun HomeScreen(
                     HomeContinueWatchingCard(
                         entry = continueWatchingEntry,
                         onClick = { onResumeLecture(continueWatchingEntry) },
+                    )
+                }
+            }
+
+            // Compact New Chapter Alert Pill (derived from cached syllabus — no 24h cap)
+            if (newChapterAlert != null) {
+                item(key = "home_new_chapter_alert", contentType = "new_chapter_alert") {
+                    HomeNewChapterAlertPill(
+                        alert = newChapterAlert,
+                        onClick = { onOpenNewChapter(newChapterAlert) },
                     )
                 }
             }
@@ -1569,6 +1583,70 @@ private fun HomeContinueWatchingCard(
                 color = ApexTheme.colors.success,
                 trackColor = ApexTheme.colors.cardSurface.copy(alpha = 0.24f),
                 strokeCap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeNewChapterAlertPill(
+    alert: NewChapterAlertItem,
+    onClick: () -> Unit,
+) {
+    Surface(
+        color = ApexTheme.colors.cardSurface,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, ApexTheme.colors.success.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag("home_new_chapter_pill"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(ApexTheme.colors.successSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MenuBook,
+                    contentDescription = "New chapter uploaded",
+                    tint = ApexTheme.colors.success,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "NEW CHAPTER • ${alert.subject.title.uppercase()}",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.5.sp,
+                    color = ApexTheme.colors.success,
+                    maxLines = 1,
+                )
+                Text(
+                    text = alert.chapter.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Open syllabus",
+                tint = ApexTheme.colors.success,
             )
         }
     }
