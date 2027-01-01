@@ -1,0 +1,661 @@
+{
+  "courses": [
+    {
+      "id": "course_arjuna_jee_2026",
+      "title": "Arjuna JEE 2026 Complete",
+      "subtitle": "Physics, Chemistry & Maths full syllabus with PYQs",
+      "category": "JEE/NEET",
+      "medium": "English",
+      "instructorName": "Er. Rajesh Verma",
+      "instructorRole": "IIT Delhi · 11 yrs exp",
+      "rating": 4.9,
+      "reviewCount": 3420,
+      "mrpInr": 4999,
+      "priceInr": 1899,
+      "durationLabel": "12 Months",
+      "highlights": [
+        "240+ recorded & unlisted HD lectures",
+        "Daily Practice Problems (DPP) with solutions",
+        "Chapter-wise mock tests & formula PDFs"
+      ],
+      "thumbnailKey": "science",
+      "sampleVideoId": "dQw4w9WgXcQ",
+      "featured": true,
+      "lessonCount": 4,
+      "lessons": [
+        {
+          "id": "jee_les_1",
+          "title": "Electrostatics: Coulomb's Law & Superposition",
+          "durationLabel": "48 min",
+          "youtubeVideoId": "ZM8ECpBuQYE",
+          "summary": "Master vector form of Coulomb's force, equilibrium problems, and charge distribution tricks for JEE Main & Advanced.",
+          "dppItems": [
+            "Solve DPP-01 Q1–Q10 (Point Charges)",
+            "Draw free-body diagram for hanging sphere problem",
+            "Revise dielectric constant table"
+          ],
+          "quiz": [
+            {
+              "id": "q1",
+              "prompt": "If the distance between two point charges is doubled, the electrostatic force becomes:",
+              "options": ["Double", "Half", "One-fourth", "Four times"],
+              "correctIndex": 2,
+              "explanation": "Coulomb's law follows inverse square relation F ∝ 1/r², so doubling r reduces F by 4×."
+            },
+            {
+              "id": "q2",
+              "prompt": "The SI unit of permittivity of free space (ε₀) is:",
+              "options": ["C² N⁻¹ m⁻²", "N m² C⁻²", "V m⁻¹", "J C⁻¹"],
+              "correctIndex": 0,
+              "explanation": "From F = q₁q₂ / (4πε₀r²), ε₀ has units C² / (N·m²)."
+            }
+          ]
+        },
+        {
+          "id": "jee_les_2",
+          "title": "Gauss's Law & Electric Flux Applications",
+          "durationLabel": "52 min",
+          "youtubeVideoId": "3w7q0yW9q3Y",
+          "summary": "Symmetrical Gaussian surfaces, infinite line charge, thin sheet, and concentric spherical shells.",
+          "dppItems": [
+            "Solve DPP-02 Q1–Q8 (Cube & Cylinder Flux)",
+            "Derive field inside non-conducting solid sphere"
+          ],
+          "quiz": [
+            {
+              "id": "q3",
+              "prompt": "Net electric flux through a closed surface depends on:",
+              "options": ["Shape of surface", "Radius of surface", "Enclosed net charge", "Charges outside"],
+              "correctIndex": 2,
+              "explanation": "By Gauss's law Φ = q_enclosed / ε₀, independent of shape or external charges."
+            }
+          ]
+        },
+        {
+          "id": "jee_les_3",
+          "title": "Organic Chemistry: GOC & Inductive Effect",
+          "durationLabel": "44 min",
+          "youtubeVideoId": "b2I0p5eM3jA",
+          "summary": "Build rock-solid acidity, basicity, and carbocation stability intuition with zero rote memorization.",
+          "dppItems": [
+            "Rank 10 carboxylic acids by pKa value",
+            "Practice resonance hybrid stability worksheet"
+          ],
+          "quiz": []
+        },
+        {
+          "id": "jee_les_4",
+          "title": "Limits, Continuity & Differentiability",
+          "durationLabel": "56 min",
+          "youtubeVideoId": "WUvTyaaNkzM",
+          "summary": "Standard trigonometric limits, L'Hôpital's rule pitfalls, and sandwich theorem PYQs.",
+          "dppItems": ["Solve JEE Main 2021–2025 Limit PYQs (15 Qs)"],
+          "quiz": []
+        }
+      ]
+    },
+    {
+      "id": "course_lakshya_12_hindi",
+      "title": "Lakshya Class 12 Board Batch",
+      "subtitle": "NCERT line-by-line + 5-year board paper solving",
+      "category": "Class 12",
+      "medium": "Hindi",
+      "instructorName": "Dr. Ananya Mishra",
+      "instructorRole": "Gold Medalist · 9 yrs exp",
+      "rating": 4.8,
+      "reviewCount": 2180,
+      "mrpInr": 3999,
+      "priceInr": 1499,
+      "durationLabel": "10 Months",
+      "highlights": [
+        "Hindi medium notes & bilingual terms",
+        "Derivation marathon before pre-boards",
+        "Weekly subjective answer-writing review"
+      ],
+      "thumbnailKey": "notes",
+      "sampleVideoId": "ZM8ECpBuQYE",
+      "featured": true,
+      "lessonCount": 3,
+      "lessons": [
+        {
+          "id": "l12_les_1",
+          "title": "Current Electricity: Kirchhoff's Laws",
+          "durationLabel": "41 min",
+          "youtubeVideoId": "ZM8ECpBuQYE",
+          "summary": "Step-by-step nodal & loop equations for Wheatstone bridge and meter bridge numericals.",
+          "dppItems": [
+            "Write KCL & KVL for 5 circuit diagrams",
+            "Revise color coding & drift velocity derivation"
+          ],
+          "quiz": [
+            {
+              "id": "q_k1",
+              "prompt": "Kirchhoff's Junction Law (KCL) is based on conservation of:",
+              "options": ["Energy", "Charge", "Momentum", "Mass"],
+              "correctIndex": 1,
+              "explanation": "Sum of currents entering equals sum leaving — total electric charge is conserved."
+            }
+          ]
+        },
+        {
+          "id": "l12_les_2",
+          "title": "Matrices & Determinants Shortcuts",
+          "durationLabel": "39 min",
+          "youtubeVideoId": "WUvTyaaNkzM",
+          "summary": "Adjoint properties, inverse matrix, and solving 3-variable systems cleanly for full marks.",
+          "dppItems": ["Solve NCERT Exercise 4.5 (Q1–Q12)"],
+          "quiz": []
+        },
+        {
+          "id": "l12_les_3",
+          "title": "Solutions & Colligative Properties",
+          "durationLabel": "46 min",
+          "youtubeVideoId": "b2I0p5eM3jA",
+          "summary": "Raoult's law, Van't Hoff factor, and osmotic pressure numerical drills.",
+          "dppItems": ["Practice 8 board numericals on boiling point elevation"],
+          "quiz": []
+        }
+      ]
+    },
+    {
+      "id": "course_neet_sankalp_bio",
+      "title": "NEET Sankalp Biology & Chem",
+      "subtitle": "360/360 NCERT Biology mastery + rapid revision",
+      "category": "JEE/NEET",
+      "medium": "Bengali",
+      "instructorName": "Subham Chatterjee",
+      "instructorRole": "MBBS · NEET Mentor",
+      "rating": 4.9,
+      "reviewCount": 1690,
+      "mrpInr": 3499,
+      "priceInr": 1299,
+      "durationLabel": "8 Months",
+      "highlights": [
+        "Simple Bengali explanations + English NCERT terms",
+        "High-yield diagram & mnemonic flashcards",
+        "2,500+ statement-based assertion-reason Qs"
+      ],
+      "thumbnailKey": "science",
+      "sampleVideoId": "3w7q0yW9q3Y",
+      "featured": true,
+      "lessonCount": 2,
+      "lessons": [
+        {
+          "id": "neet_les_1",
+          "title": "Cell Cycle & Division (High Yield)",
+          "durationLabel": "50 min",
+          "youtubeVideoId": "3w7q0yW9q3Y",
+          "summary": "Meiosis I prophase stages, crossing over, and chromosome/DNA count traps asked every year.",
+          "dppItems": ["Memorize Leptotene–Diakinesis table", "Attempt 30 MCQs from DPP-01"],
+          "quiz": [
+            {
+              "id": "q_n1",
+              "prompt": "Crossing over takes place during which stage of Meiosis I?",
+              "options": ["Leptotene", "Zygotene", "Pachytene", "Diplotene"],
+              "correctIndex": 2,
+              "explanation": "Recombinase-mediated crossing over occurs between non-sister chromatids in Pachytene."
+            }
+          ]
+        },
+        {
+          "id": "neet_les_2",
+          "title": "Biomolecules: Enzymes & Proteins",
+          "durationLabel": "37 min",
+          "youtubeVideoId": "b2I0p5eM3jA",
+          "summary": "Primary to quaternary structure, activation energy curves, and enzyme inhibition types.",
+          "dppItems": ["Revise competitive vs non-competitive inhibition chart"],
+          "quiz": []
+        }
+      ]
+    },
+    {
+      "id": "course_uday_11",
+      "title": "Uday Class 11 Foundation",
+      "subtitle": "Build crystal-clear basics for Boards & JEE/NEET",
+      "category": "Class 11",
+      "medium": "English",
+      "instructorName": "Neha Kulkarni",
+      "instructorRole": "M.Sc Physics · 7 yrs exp",
+      "rating": 4.7,
+      "reviewCount": 980,
+      "mrpInr": 2999,
+      "priceInr": 1099,
+      "durationLabel": "12 Months",
+      "highlights": [
+        "Zero-to-hero Vectors, Calculus & Kinematics",
+        "Doubt-friendly handwritten board PDFs",
+        "Monthly parent progress summary"
+      ],
+      "thumbnailKey": "science",
+      "sampleVideoId": "WUvTyaaNkzM",
+      "featured": false,
+      "lessonCount": 2,
+      "lessons": [
+        {
+          "id": "u11_les_1",
+          "title": "Kinematics: Graphs & Relative Motion",
+          "durationLabel": "43 min",
+          "youtubeVideoId": "WUvTyaaNkzM",
+          "summary": "v-t, x-t, and a-t graph conversions plus river-boat and rain-man classics.",
+          "dppItems": ["Draw 6 motion graph conversions", "Solve 10 relative velocity questions"],
+          "quiz": []
+        },
+        {
+          "id": "u11_les_2",
+          "title": "Newton's Laws & Friction Blocks",
+          "durationLabel": "47 min",
+          "youtubeVideoId": "ZM8ECpBuQYE",
+          "summary": "Pulley constraints, pseudo force in elevators, and static vs kinetic friction.",
+          "dppItems": ["Solve DPP-02 Wedge-Block sheet"],
+          "quiz": []
+        }
+      ]
+    },
+    {
+      "id": "course_college_dsa",
+      "title": "College Sem 1–4 DSA & Calculus",
+      "subtitle": "B.Tech / B.Sc exam prep + coding interview basics",
+      "category": "College",
+      "medium": "English",
+      "instructorName": "Vikramaditya Sen",
+      "instructorRole": "Ex-SDE · 6 yrs teaching",
+      "rating": 4.8,
+      "reviewCount": 1245,
+      "mrpInr": 2499,
+      "priceInr": 999,
+      "durationLabel": "6 Months",
+      "highlights": [
+        "Arrays, Recursion, Trees & Graphs explained simply",
+        "Engineering Mathematics Laplace & Fourier notes",
+        "University previous-year solved papers"
+      ],
+      "thumbnailKey": "notes",
+      "sampleVideoId": "WUvTyaaNkzM",
+      "featured": false,
+      "lessonCount": 2,
+      "lessons": [
+        {
+          "id": "col_les_1",
+          "title": "Time Complexity & Sliding Window Pattern",
+          "durationLabel": "38 min",
+          "youtubeVideoId": "WUvTyaaNkzM",
+          "summary": "Big-O analysis without guesswork and solving O(n) subarray problems.",
+          "dppItems": ["Dry run 3 sliding window problems on paper"],
+          "quiz": []
+        },
+        {
+          "id": "col_les_2",
+          "title": "Eigenvalues & Cayley-Hamilton Theorem",
+          "durationLabel": "45 min",
+          "youtubeVideoId": "ZM8ECpBuQYE",
+          "summary": "Fastest method to compute inverse matrices and solve university 10-mark questions.",
+          "dppItems": ["Verify theorem on two 3×3 matrices"],
+          "quiz": []
+        }
+      ]
+    }
+  ],
+  "standaloneNotes": [
+    {
+      "id": "note_electrostatics_12",
+      "title": "Electrostatics & Capacitance Revision Notes",
+      "subject": "Physics",
+      "category": "Class 12",
+      "medium": "English",
+      "groupType": "Chapter-wise",
+      "fileType": "pdf",
+      "chapterTitle": "Ch 1–2 • Electric Charges & Potential",
+      "board": "CBSE & Boards",
+      "authorName": "DevSam Physics Team",
+      "pageCount": 48,
+      "rating": 4.9,
+      "mrpInr": 249,
+      "priceInr": 99,
+      "coverKey": "science",
+      "pdfUrl": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+      "imageUrls": [],
+      "allowDownload": true,
+      "isEnabled": true,
+      "samplePages": [
+        {
+          "pageNumber": 1,
+          "heading": "Coulomb's Law & Principle of Superposition",
+          "body": "Two stationary point charges q₁ and q₂ separated by distance r in vacuum exert a mutual force along the line joining them. Always treat forces as vectors when three or more charges are present—symmetry cancels perpendicular components quickly in JEE and Board problems.",
+          "keyPoints": [
+            "Force acts strictly along the line joining centers",
+            "Independent of presence of other nearby charges",
+            "In a medium of dielectric constant K, net force drops to F₀ / K"
+          ],
+          "formulaBox": "F = (1 / 4πε₀) · |q₁q₂| / r²   |   1/4πε₀ ≈ 9 × 10⁹ N·m²/C²"
+        },
+        {
+          "pageNumber": 2,
+          "heading": "Electric Field Lines & Dipole Moment",
+          "body": "Electric field lines originate on positive charges and terminate on negative charges, never forming closed loops or intersecting each other. A dipole consists of equal and opposite charges separated by distance 2a, with dipole moment vector pointing from −q to +q.",
+          "keyPoints": [
+            "Axial field is double the equatorial field for short dipoles",
+            "Torque τ = p × E aligns the dipole parallel to the field",
+            "Potential energy U = −p · E is minimum at θ = 0°"
+          ],
+          "formulaBox": "E_axial = 2kp / r³   |   E_equatorial = kp / r³   (r >> a)"
+        },
+        {
+          "pageNumber": 3,
+          "heading": "Parallel Plate Capacitor & Energy Density",
+          "body": "A capacitor stores electrostatic energy inside the electric field between its plates. Inserting a dielectric slab of thickness t and constant K increases capacitance by effectively reducing the air gap between the plates.",
+          "keyPoints": [
+            "Battery connected → Potential V stays constant, charge increases",
+            "Battery disconnected → Charge Q stays constant, V decreases",
+            "Series reduces effective C; parallel adds directly"
+          ],
+          "formulaBox": "C = ε₀A / (d − t + t/K)   |   u = ½ ε₀ E²"
+        }
+      ]
+    },
+    {
+      "id": "note_organic_goc",
+      "title": "Organic Chemistry Name Reactions & GOC",
+      "subject": "Chemistry",
+      "category": "JEE/NEET",
+      "medium": "Hindi",
+      "groupType": "Chapter-wise",
+      "fileType": "pdf",
+      "chapterTitle": "GOC & Carbonyl Compounds",
+      "board": "JEE / NEET / Boards",
+      "authorName": "DevSam Chemistry Faculty",
+      "pageCount": 64,
+      "rating": 4.8,
+      "mrpInr": 299,
+      "priceInr": 129,
+      "coverKey": "notes",
+      "pdfUrl": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+      "imageUrls": [],
+      "allowDownload": true,
+      "isEnabled": true,
+      "samplePages": [
+        {
+          "pageNumber": 1,
+          "heading": "Inductive Effect (+I & −I Order)",
+          "body": "Permanent displacement of sigma (σ) electrons along a saturated carbon chain due to electronegativity difference. This effect decays rapidly and becomes negligible after three carbon atoms.",
+          "keyPoints": [
+            "−I groups stabilize carbanions and increase acidity",
+            "+I groups (alkyl chains) stabilize carbocations",
+            "Always compare Resonance before Inductive effect"
+          ],
+          "formulaBox": "−I Order: −NF₃⁺ > −NR₃⁺ > −NO₂ > −CN > −COOH > −F > −Cl > −Br > −I"
+        },
+        {
+          "pageNumber": 2,
+          "heading": "Aldol vs Cannizzaro Quick Map",
+          "body": "Carbonyl compounds with at least one α-hydrogen undergo Aldol condensation in dilute base. Aldehydes without α-hydrogen (such as HCHO and benzaldehyde) undergo Cannizzaro disproportionation in concentrated NaOH.",
+          "keyPoints": [
+            "Aldol forms β-hydroxy aldehyde/ketone (α,β-unsaturated on heating)",
+            "Cannizzaro yields 1 alcohol + 1 carboxylic acid salt",
+            "Check for α-H first in every JEE/NEET reagent question"
+          ],
+          "formulaBox": "2 HCHO + conc. NaOH → CH₃OH + HCOONa"
+        }
+      ]
+    },
+    {
+      "id": "note_calculus_handbook",
+      "title": "Complete Calculus Formula Handbook",
+      "subject": "Mathematics",
+      "category": "Class 12",
+      "medium": "English",
+      "groupType": "Syllabus-wise",
+      "fileType": "pdf",
+      "chapterTitle": "Full Class 12 Calculus Syllabus",
+      "board": "CBSE & State Boards",
+      "authorName": "DevSam Maths Team",
+      "pageCount": 52,
+      "rating": 4.8,
+      "mrpInr": 349,
+      "priceInr": 149,
+      "coverKey": "notes",
+      "pdfUrl": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+      "imageUrls": [],
+      "allowDownload": true,
+      "isEnabled": true,
+      "samplePages": [
+        {
+          "pageNumber": 1,
+          "heading": "Standard Integration Tricks",
+          "body": "Always look for f'(x) sitting beside f(x) before attempting substitution or integration by parts. For rational expressions, split via partial fractions only when the degree of numerator is strictly less than the denominator.",
+          "keyPoints": [
+            "ILATE rule orders priority for Integration by Parts",
+            "King's Property handles most definite integrals with trig bounds",
+            "Odd functions integrate to zero over symmetric [−a, a] intervals"
+          ],
+          "formulaBox": "∫ₐᵇ f(x)dx = ∫ₐᵇ f(a + b − x)dx"
+        },
+        {
+          "pageNumber": 2,
+          "heading": "Maxima, Minima & Inflection Points",
+          "body": "Solve f'(x) = 0 to locate critical points, then inspect sign changes of f'(x) or evaluate f''(x). Remember: a zero second derivative requires checking higher-order derivatives.",
+          "keyPoints": [
+            "f''(c) > 0 indicates local minimum; f''(c) < 0 indicates local maximum",
+            "Always test boundary endpoints for global extrema on [a, b]"
+          ],
+          "formulaBox": "Critical Points: f'(x) = 0 or f'(x) undefined"
+        }
+      ]
+    },
+    {
+      "id": "note_ncert_bio_diagrams",
+      "title": "NCERT Biology Diagrams & Mnemonic Sheets",
+      "subject": "Biology",
+      "category": "JEE/NEET",
+      "medium": "Hindi",
+      "groupType": "Syllabus-wise",
+      "fileType": "image",
+      "chapterTitle": "Full NEET Biology Visual Pack",
+      "board": "NEET / NCERT",
+      "authorName": "DevSam Biology Faculty",
+      "pageCount": 16,
+      "rating": 4.9,
+      "mrpInr": 299,
+      "priceInr": 129,
+      "coverKey": "science",
+      "pdfUrl": "",
+      "imageUrls": [],
+      "allowDownload": true,
+      "isEnabled": true,
+      "samplePages": [
+        {
+          "pageNumber": 1,
+          "heading": "Plant Kingdom Examples Mnemonic Sheet",
+          "body": "NEET repeats example-based questions directly from NCERT tables every year. Group algae by pigment, reserve food, and flagellar count rather than memorizing scattered bullet points.",
+          "keyPoints": [
+            "Chlorophyceae: Chlorophyll a, b — stores starch",
+            "Phaeophyceae: Chlorophyll a, c, fucoxanthin — mannitol/laminarin",
+            "Rhodophyceae: Chlorophyll a, d, phycoerythrin — floridean starch"
+          ],
+          "formulaBox": "Green → Starch | Brown → Laminarin | Red → Floridean"
+        },
+        {
+          "pageNumber": 2,
+          "heading": "Cell Cycle & Division Checkpoints",
+          "body": "Track DNA content (2C vs 4C) and chromosome number (2n vs n) across G1, S, G2, Mitosis, and Meiosis I/II. S-phase doubles DNA content without increasing chromosome count.",
+          "keyPoints": [
+            "G1 → S checkpoint checks cell size & DNA integrity",
+            "Crossing over occurs at Pachytene stage of Prophase I",
+            "Meiosis I is reductional; Meiosis II mirrors mitosis"
+          ],
+          "formulaBox": "S-Phase: 2n, 2C → 2n, 4C"
+        }
+      ]
+    },
+    {
+      "id": "note_free_formula_sheet",
+      "title": "Free Physics Quick Formula Sheet (Board Starter)",
+      "subject": "Physics",
+      "category": "Class 12",
+      "medium": "Hindi",
+      "groupType": "Others",
+      "fileType": "pdf",
+      "chapterTitle": "Exam Night Formula Pack",
+      "board": "All Boards",
+      "authorName": "DevSam Academy",
+      "pageCount": 12,
+      "rating": 4.9,
+      "mrpInr": 0,
+      "priceInr": 0,
+      "coverKey": "science",
+      "pdfUrl": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+      "imageUrls": [],
+      "allowDownload": true,
+      "isEnabled": true,
+      "samplePages": [
+        {
+          "pageNumber": 1,
+          "heading": "Essential SI Units & Constants",
+          "body": "Keep these core constants memorized for quick numerical verification during Board and competitive exams.",
+          "keyPoints": [
+            "Speed of light c = 3 × 10⁸ m/s",
+            "Charge of electron e = 1.6 × 10⁻¹⁹ C",
+            "Planck's constant h = 6.63 × 10⁻³⁴ J·s"
+          ],
+          "formulaBox": "V = IR  |  P = VI = I²R  |  E = hν = hc / λ"
+        },
+        {
+          "pageNumber": 2,
+          "heading": "Optics Mirror & Lens Sign Rules",
+          "body": "Distances measured against the direction of incident light are negative; heights above the principal axis are positive.",
+          "keyPoints": [
+            "Convex mirror always produces virtual, erect, diminished image",
+            "Concave lens focal length is always negative"
+          ],
+          "formulaBox": "1/f = 1/v − 1/u (Lens)  |  1/f = 1/v + 1/u (Mirror)"
+        }
+      ]
+    },
+    {
+      "id": "note_history_mindmap_12",
+      "title": "Class 12 Arts History Mind Maps (Image Pack)",
+      "subject": "History",
+      "category": "Class 12",
+      "medium": "Hindi",
+      "groupType": "Others",
+      "fileType": "image",
+      "chapterTitle": "Important Dates & Timelines",
+      "board": "Bihar Board & CBSE",
+      "authorName": "Rajat Trivedi Sir",
+      "pageCount": 10,
+      "rating": 4.8,
+      "mrpInr": 149,
+      "priceInr": 49,
+      "coverKey": "notes",
+      "pdfUrl": "",
+      "imageUrls": [],
+      "allowDownload": true,
+      "isEnabled": true,
+      "samplePages": [
+        {
+          "pageNumber": 1,
+          "heading": "Indus Valley Civilization Timeline",
+          "body": "Key archaeological sites, discoveries, and urban planning features asked repeatedly in objective and short-answer board exams.",
+          "keyPoints": [
+            "Harappa (1921) — Daya Ram Sahni, Ravi River",
+            "Mohenjo-daro (1922) — R.D. Banerji, Great Bath & Dancing Girl",
+            "Lothal — Dockyard & trade port in Gujarat"
+          ],
+          "formulaBox": "Mature Harappan Phase: ~2600 BCE – 1900 BCE"
+        }
+      ]
+    }
+  ],
+  "classroom": {
+    "batchId": "jeet_bihar_12_arts",
+    "subjects": [
+      { "id": "sub_history", "title": "History", "iconKey": "history", "orderIndex": 1, "chapterCount": 3, "lectureCount": 7, "pdfCount": 5, "dayOffsetHours": 48 },
+      { "id": "sub_geography", "title": "Geography", "iconKey": "geography", "orderIndex": 2, "chapterCount": 2, "lectureCount": 4, "pdfCount": 4, "dayOffsetHours": 24 },
+      { "id": "sub_polity", "title": "Political Science", "iconKey": "polity", "orderIndex": 3, "chapterCount": 2, "lectureCount": 4, "pdfCount": 3, "dayOffsetHours": 12 },
+      { "id": "sub_economics", "title": "Economics", "iconKey": "economics", "orderIndex": 4, "chapterCount": 1, "lectureCount": 2, "pdfCount": 2, "dayOffsetHours": 0 },
+      { "id": "sub_hindi", "title": "Hindi (100 Marks)", "iconKey": "hindi", "orderIndex": 5, "chapterCount": 2, "lectureCount": 3, "pdfCount": 2, "dayOffsetHours": 20 },
+      { "id": "sub_english", "title": "English (100 Marks)", "iconKey": "english", "orderIndex": 6, "chapterCount": 1, "lectureCount": 2, "pdfCount": 2, "dayOffsetHours": 8 }
+    ],
+    "chapters": [
+      { "id": "ch_h1", "subjectId": "sub_history", "title": "Ch 01 · Bricks, Beads & Bones (Harappan Civilization)", "orderIndex": 1, "lectureCount": 3, "pdfCount": 2, "isNew": false, "offsetHours": 0 },
+      { "id": "ch_h2", "subjectId": "sub_history", "title": "Ch 02 · Kings, Farmers & Towns", "orderIndex": 2, "lectureCount": 2, "pdfCount": 2, "isNew": false, "offsetHours": 18 },
+      { "id": "ch_h3", "subjectId": "sub_history", "title": "Ch 03 · Bhakti-Sufi Traditions (New)", "orderIndex": 3, "lectureCount": 2, "pdfCount": 1, "isNew": true, "offsetHours": 48 },
+      { "id": "ch_g1", "subjectId": "sub_geography", "title": "Ch 01 · Human Geography: Nature & Scope", "orderIndex": 1, "lectureCount": 2, "pdfCount": 2, "isNew": false, "offsetHours": 0 },
+      { "id": "ch_g2", "subjectId": "sub_geography", "title": "Ch 02 · World Population Distribution & Density", "orderIndex": 2, "lectureCount": 2, "pdfCount": 2, "isNew": true, "offsetHours": 30 },
+      { "id": "ch_p1", "subjectId": "sub_polity", "title": "Ch 01 · The End of Bipolarity", "orderIndex": 1, "lectureCount": 2, "pdfCount": 2, "isNew": false, "offsetHours": 0 },
+      { "id": "ch_p2", "subjectId": "sub_polity", "title": "Ch 02 · Indian Constitution & Key Amendments", "orderIndex": 2, "lectureCount": 2, "pdfCount": 1, "isNew": true, "offsetHours": 28 },
+      { "id": "ch_e1", "subjectId": "sub_economics", "title": "Ch 01 · Introduction to Microeconomics", "orderIndex": 1, "lectureCount": 2, "pdfCount": 2, "isNew": false, "offsetHours": 0 },
+      { "id": "ch_hi1", "subjectId": "sub_hindi", "title": "Gadya Khand · Baatchit & Usne Kaha Tha", "orderIndex": 1, "lectureCount": 2, "pdfCount": 1, "isNew": false, "offsetHours": 0 },
+      { "id": "ch_hi2", "subjectId": "sub_hindi", "title": "Vyakaran · Sandhi & Samas One Shot", "orderIndex": 2, "lectureCount": 1, "pdfCount": 1, "isNew": true, "offsetHours": 40 },
+      { "id": "ch_en1", "subjectId": "sub_english", "title": "Prose 01 · Indian Civilization and Culture", "orderIndex": 1, "lectureCount": 2, "pdfCount": 2, "isNew": false, "offsetHours": 0 }
+    ],
+    "lectures": [
+      { "id": "lec_h1_01", "subjectId": "sub_history", "chapterId": "ch_h1", "subjectName": "History", "chapterTitle": "Bricks, Beads & Bones", "title": "L-01: Harappan Town Planning & Major Sites (Hindi One Shot)", "description": "Complete Bihar Board 12th History Chapter 1 breakdown with Mohanjodaro, Lothal, Kalibangan map points, and 15 repeated objective PYQs.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 1, "durationSeconds": 2530, "youtubeId": "M7lc1UVf-VE", "isFreePreview": true, "offsetHours": 0, "attachments": [{ "title": "Harappan Handwritten Notes (Hindi)", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "1.8 MB" }, { "title": "DPP #01 · 25 Board MCQs", "type": "DPP", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "620 KB" }] },
+      { "id": "lec_h1_02", "subjectId": "sub_history", "chapterId": "ch_h1", "subjectName": "History", "chapterTitle": "Bricks, Beads & Bones", "title": "L-02: Seals, Script, Trade & Decline Theories", "description": "Covers Pashupati seal, weights & measures, Mesopotamian trade links, and 2-mark/5-mark subjective framing.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 2, "durationSeconds": 1985, "youtubeId": "aqz-KE-bpKQ", "isFreePreview": false, "offsetHours": 4, "attachments": [{ "title": "Seals & Trade Revision Sheet", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "1.1 MB" }] },
+      { "id": "lec_h1_03", "subjectId": "sub_history", "chapterId": "ch_h1", "subjectName": "History", "chapterTitle": "Bricks, Beads & Bones", "title": "L-03: 50 VVI Objective Questions Practice Session", "description": "Rapid-fire Bihar Board 2027 expected MCQs with memory tricks and elimination techniques.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 3, "durationSeconds": 1520, "youtubeId": "ScMzIvxBSi4", "isFreePreview": false, "offsetHours": 9, "attachments": [{ "title": "50 VVI Objective Answer Key", "type": "DPP", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "840 KB" }] },
+      { "id": "lec_h2_01", "subjectId": "sub_history", "chapterId": "ch_h2", "subjectName": "History", "chapterTitle": "Kings, Farmers & Towns", "title": "L-01: 16 Mahajanapadas & Mauryan Empire Essentials", "description": "Magadha rise, Ashoka's Dhamma, Arthashastra, and inscription decoding for high board scores.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 1, "durationSeconds": 2240, "youtubeId": "aqz-KE-bpKQ", "isFreePreview": false, "offsetHours": 18, "attachments": [{ "title": "Mauryan Empire Notes (Hindi)", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "2.0 MB" }] },
+      { "id": "lec_h2_02", "subjectId": "sub_history", "chapterId": "ch_h2", "subjectName": "History", "chapterTitle": "Kings, Farmers & Towns", "title": "L-02: Gupta Period, Coins & Land Grants", "description": "Numismatics, Prashastis, and important 5-mark board exam answers explained line by line.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 2, "durationSeconds": 1790, "youtubeId": "M7lc1UVf-VE", "isFreePreview": false, "offsetHours": 22, "attachments": [{ "title": "Gupta Period PYQ Sheet", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "910 KB" }] },
+      { "id": "lec_h3_01", "subjectId": "sub_history", "chapterId": "ch_h3", "subjectName": "History", "chapterTitle": "Bhakti-Sufi Traditions", "title": "L-01: Alvars, Nayanars, Kabir & Guru Nanak Dev", "description": "Saguna vs Nirguna bhakti traditions and exact timeline chart for quick exam revision.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 1, "durationSeconds": 2010, "youtubeId": "ScMzIvxBSi4", "isFreePreview": false, "offsetHours": 48, "attachments": [{ "title": "Bhakti-Sufi Timeline PDF", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "1.3 MB" }] },
+      { "id": "lec_h3_02", "subjectId": "sub_history", "chapterId": "ch_h3", "subjectName": "History", "chapterTitle": "Bhakti-Sufi Traditions", "title": "L-02: Chishti Silsila & Sufi Philosophy Rapid Revision", "description": "Short-note preparation for Khwaja Moinuddin Chishti, Nizamuddin Auliya, and qawwali culture.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 2, "durationSeconds": 1410, "youtubeId": "jNQXAC9IVRw", "isFreePreview": false, "offsetHours": 50, "attachments": [] },
+      { "id": "lec_g1_01", "subjectId": "sub_geography", "chapterId": "ch_g1", "subjectName": "Geography", "chapterTitle": "Human Geography", "title": "L-01: Determinism, Possibilism & Neo-Determinism", "description": "Crystal-clear examples comparing Ratzel, Vidal de la Blache, and Griffith Taylor.", "teacherName": "Anita Verma Ma'am", "orderIndex": 1, "durationSeconds": 1860, "youtubeId": "aqz-KE-bpKQ", "isFreePreview": false, "offsetHours": 0, "attachments": [{ "title": "Human Geography Summary PDF", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "1.2 MB" }, { "title": "Board Map Marking Checklist", "type": "NOTES", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "540 KB" }] },
+      { "id": "lec_g1_02", "subjectId": "sub_geography", "chapterId": "ch_g1", "subjectName": "Geography", "chapterTitle": "Human Geography", "title": "L-02: Fields & Subfields + 20 Board MCQs", "description": "Full conceptual table and practice MCQs with instant explanations.", "teacherName": "Anita Verma Ma'am", "orderIndex": 2, "durationSeconds": 1320, "youtubeId": "M7lc1UVf-VE", "isFreePreview": false, "offsetHours": 6, "attachments": [] },
+      { "id": "lec_g2_01", "subjectId": "sub_geography", "chapterId": "ch_g2", "subjectName": "Geography", "chapterTitle": "World Population", "title": "L-01: Density Factors & Demographic Transition Theory", "description": "Diagram-based explanation of all 3 stages of demographic transition.", "teacherName": "Anita Verma Ma'am", "orderIndex": 1, "durationSeconds": 2150, "youtubeId": "ScMzIvxBSi4", "isFreePreview": false, "offsetHours": 30, "attachments": [{ "title": "Population Diagrams PDF", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "1.5 MB" }, { "title": "DPP #02 · World Population", "type": "DPP", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "490 KB" }] },
+      { "id": "lec_g2_02", "subjectId": "sub_geography", "chapterId": "ch_g2", "subjectName": "Geography", "chapterTitle": "World Population", "title": "L-02: Migration Push & Pull Factors", "description": "Key definitions and long-answer format for Bihar Board 2027.", "teacherName": "Anita Verma Ma'am", "orderIndex": 2, "durationSeconds": 1580, "youtubeId": "aqz-KE-bpKQ", "isFreePreview": false, "offsetHours": 34, "attachments": [] },
+      { "id": "lec_p1_01", "subjectId": "sub_polity", "chapterId": "ch_p1", "subjectName": "Political Science", "chapterTitle": "End of Bipolarity", "title": "L-01: USSR Disintegration & Shock Therapy", "description": "Causes and consequences of Soviet collapse explained with simple flowcharts.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 1, "durationSeconds": 2040, "youtubeId": "M7lc1UVf-VE", "isFreePreview": false, "offsetHours": 0, "attachments": [{ "title": "Bipolarity Flowchart Notes", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "1.0 MB" }] },
+      { "id": "lec_p1_02", "subjectId": "sub_polity", "chapterId": "ch_p1", "subjectName": "Political Science", "chapterTitle": "End of Bipolarity", "title": "L-02: India-Russia Relations & Key PYQs", "description": "Most asked 2-mark and 5-mark questions from the last 10 board papers.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 2, "durationSeconds": 1490, "youtubeId": "ScMzIvxBSi4", "isFreePreview": false, "offsetHours": 5, "attachments": [] },
+      { "id": "lec_p2_01", "subjectId": "sub_polity", "chapterId": "ch_p2", "subjectName": "Political Science", "chapterTitle": "Indian Constitution", "title": "L-01: Fundamental Rights & Key Amendments", "description": "High-yield articles (12-35, 42nd, 44th, 73rd, 86th) memorized fast.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 1, "durationSeconds": 1920, "youtubeId": "aqz-KE-bpKQ", "isFreePreview": false, "offsetHours": 28, "attachments": [{ "title": "Important Articles Sheet", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "780 KB" }] },
+      { "id": "lec_p2_02", "subjectId": "sub_polity", "chapterId": "ch_p2", "subjectName": "Political Science", "chapterTitle": "Indian Constitution", "title": "L-02: Top 30 Polity Objective Questions", "description": "Quick drill session before weekly test.", "teacherName": "Rajesh Kumar Sir", "orderIndex": 2, "durationSeconds": 1360, "youtubeId": "M7lc1UVf-VE", "isFreePreview": false, "offsetHours": 31, "attachments": [] },
+      { "id": "lec_e1_01", "subjectId": "sub_economics", "chapterId": "ch_e1", "subjectName": "Economics", "chapterTitle": "Intro to Microeconomics", "title": "L-01: Central Problems & PPC Curve", "description": "What, how, and for whom to produce with clean graph explanations.", "teacherName": "Anita Verma Ma'am", "orderIndex": 1, "durationSeconds": 1690, "youtubeId": "M7lc1UVf-VE", "isFreePreview": false, "offsetHours": 0, "attachments": [{ "title": "PPC Graph Notes PDF", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "950 KB" }] },
+      { "id": "lec_e1_02", "subjectId": "sub_economics", "chapterId": "ch_e1", "subjectName": "Economics", "chapterTitle": "Intro to Microeconomics", "title": "L-02: Opportunity Cost & Marginal Utility", "description": "Numerical-free intuitive explanation tailored for Arts students.", "teacherName": "Anita Verma Ma'am", "orderIndex": 2, "durationSeconds": 1420, "youtubeId": "ScMzIvxBSi4", "isFreePreview": false, "offsetHours": 3, "attachments": [] },
+      { "id": "lec_hi1_01", "subjectId": "sub_hindi", "chapterId": "ch_hi1", "subjectName": "Hindi (100 Marks)", "chapterTitle": "Baatchit & Usne Kaha Tha", "title": "L-01: Baatchit (Balkrishna Bhatt) Line Summary", "description": "Writer intro, central theme, and 20 board objective questions.", "teacherName": "Vikash Singh Sir", "orderIndex": 1, "durationSeconds": 1540, "youtubeId": "aqz-KE-bpKQ", "isFreePreview": false, "offsetHours": 0, "attachments": [{ "title": "Hindi Gadya Summary PDF", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "1.1 MB" }] },
+      { "id": "lec_hi1_02", "subjectId": "sub_hindi", "chapterId": "ch_hi1", "subjectName": "Hindi (100 Marks)", "chapterTitle": "Baatchit & Usne Kaha Tha", "title": "L-02: Usne Kaha Tha — Character Sketch & PYQs", "description": "Lehna Singh character analysis and important subjective lines.", "teacherName": "Vikash Singh Sir", "orderIndex": 2, "durationSeconds": 1710, "youtubeId": "M7lc1UVf-VE", "isFreePreview": false, "offsetHours": 8, "attachments": [] },
+      { "id": "lec_hi2_01", "subjectId": "sub_hindi", "chapterId": "ch_hi2", "subjectName": "Hindi (100 Marks)", "chapterTitle": "Sandhi & Samas", "title": "L-01: Sandhi & Samas 1-Shot Shortcut Tricks", "description": "Score full marks in Hindi grammar with simple visual rules.", "teacherName": "Vikash Singh Sir", "orderIndex": 1, "durationSeconds": 1880, "youtubeId": "ScMzIvxBSi4", "isFreePreview": false, "offsetHours": 40, "attachments": [{ "title": "Vyakaran Formula Sheet", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "680 KB" }] },
+      { "id": "lec_en1_01", "subjectId": "sub_english", "chapterId": "ch_en1", "subjectName": "English (100 Marks)", "chapterTitle": "Indian Civilization & Culture", "title": "L-01: Complete Summary & Explanation (Bilingual)", "description": "Mahatma Gandhi's prose explained in easy Hindi + English for 5-mark answers.", "teacherName": "Vikash Singh Sir", "orderIndex": 1, "durationSeconds": 1620, "youtubeId": "M7lc1UVf-VE", "isFreePreview": false, "offsetHours": 0, "attachments": [{ "title": "English Prose Summary PDF", "type": "PDF", "url": "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "sizeLabel": "890 KB" }] },
+      { "id": "lec_en1_02", "subjectId": "sub_english", "chapterId": "ch_en1", "subjectName": "English (100 Marks)", "chapterTitle": "Indian Civilization & Culture", "title": "L-02: Expected Objective & Short Answers", "description": "Top 25 English objective questions from Bihar Board 2018-2026.", "teacherName": "Vikash Singh Sir", "orderIndex": 2, "durationSeconds": 1280, "youtubeId": "aqz-KE-bpKQ", "isFreePreview": false, "offsetHours": 4, "attachments": [] }
+    ],
+    "liveSessions": [
+      { "id": "live_hist_marathon", "title": "LIVE: History Ch 1–3 Rapid Revision & Doubt Desk", "subjectName": "History", "teacherName": "Rajesh Kumar Sir", "youtubeId": "M7lc1UVf-VE", "status": "LIVE", "offsetMinutes": -15, "isChatEnabled": true },
+      { "id": "live_geo_maps", "title": "Geography Map Work Special (5 Marks Guaranteed)", "subjectName": "Geography", "teacherName": "Anita Verma Ma'am", "youtubeId": "aqz-KE-bpKQ", "status": "UPCOMING", "offsetMinutes": 180, "isChatEnabled": true },
+      { "id": "live_hindi_grammar", "title": "Hindi Vyakaran Mega Poll & Answer Writing", "subjectName": "Hindi (100 Marks)", "teacherName": "Vikash Singh Sir", "youtubeId": "ScMzIvxBSi4", "status": "UPCOMING", "offsetMinutes": 1560, "isChatEnabled": true }
+    ]
+  },
+  "tests": {
+    "batchId": "jeet_bihar_12_arts",
+    "papers": [
+      { "id": "tst_hist_01", "title": "History Ch 1–4 Objective Mock", "subjectName": "History", "durationMinutes": 12, "totalQuestions": 10, "marksPerQuestion": 1.0, "negativeMarks": 0.25, "isFree": true, "dateLabel": "Live Now", "orderIndex": 1 },
+      { "id": "tst_geo_01", "title": "Geography Human & Population Mock", "subjectName": "Geography", "durationMinutes": 10, "totalQuestions": 8, "marksPerQuestion": 1.0, "negativeMarks": 0.0, "isFree": false, "dateLabel": "Board Pattern", "orderIndex": 2 },
+      { "id": "tst_pol_01", "title": "Political Science Constitution Drill", "subjectName": "Political Science", "durationMinutes": 8, "totalQuestions": 6, "marksPerQuestion": 1.0, "negativeMarks": 0.25, "isFree": false, "dateLabel": "Weekly Test", "orderIndex": 3 }
+    ],
+    "questionsByTest": {
+      "tst_hist_01": [
+        { "id": "hq_1", "orderIndex": 1, "subjectTag": "History", "questionEn": "Which site of the Harappan Civilization is famous for its dockyard?", "questionHi": "हड़प्पा सभ्यता का कौन-सा स्थल अपने गोदीवाड़ा (डॉक्यार्ड) के लिए प्रसिद्ध है?", "optionsEn": ["Mohenjodaro", "Lothal", "Kalibangan", "Harappa"], "optionsHi": ["मोहनजोदड़ो", "लोथल", "कालीबंगन", "हड़प्पा"], "correctIndex": 1, "explanationEn": "Lothal in Gujarat had a brick-built tidal dockyard used for maritime trade.", "explanationHi": "गुजरात में स्थित लोथल में समुद्री व्यापार के लिए पक्की ईंटों का गोदीवाड़ा था।" },
+        { "id": "hq_2", "orderIndex": 2, "subjectTag": "History", "questionEn": "Who discovered the Harappan site in 1921?", "questionHi": "1921 में हड़प्पा स्थल की खोज किसने की थी?", "optionsEn": ["R.D. Banerji", "Daya Ram Sahni", "John Marshall", "Mortimer Wheeler"], "optionsHi": ["राखालदास बनर्जी", "दयाराम साहनी", "जॉन मार्शल", "मॉर्टिमर व्हीलर"], "correctIndex": 1, "explanationEn": "Daya Ram Sahni excavated Harappa in 1921; R.D. Banerji discovered Mohenjodaro in 1922.", "explanationHi": "दयाराम साहनी ने 1921 में हड़प्पा और राखालदास बनर्जी ने 1922 में मोहनजोदड़ो की खोज की थी।" },
+        { "id": "hq_3", "orderIndex": 3, "subjectTag": "History", "questionEn": "Which metal was NOT known to the Harappan people?", "questionHi": "हड़प्पा वासियों को किस धातु का ज्ञान नहीं था?", "optionsEn": ["Copper", "Bronze", "Iron", "Gold"], "optionsHi": ["तांबा", "कांसा", "लोहा", "सोना"], "correctIndex": 2, "explanationEn": "Harappa was a Bronze Age civilization; iron came into wide use later in the Vedic period.", "explanationHi": "हड़प्पा कांस्य युगीन सभ्यता थी; लोहे का प्रयोग उत्तर वैदिक काल में शुरू हुआ।" },
+        { "id": "hq_4", "orderIndex": 4, "subjectTag": "History", "questionEn": "Where is the 'Great Bath' located?", "questionHi": "'विशाल स्नानागार' (ग्रेट बाथ) कहाँ स्थित है?", "optionsEn": ["Harappa", "Mohenjodaro", "Dholavira", "Rakhigarhi"], "optionsHi": ["हड़प्पा", "मोहनजोदड़ो", "धोलावीरा", "राखीगढ़ी"], "correctIndex": 1, "explanationEn": "The Great Bath is a famous water tank built on the citadel mound of Mohenjodaro.", "explanationHi": "विशाल स्नानागार मोहनजोदड़ो के दुर्ग क्षेत्र में स्थित प्रसिद्ध जलाशय है।" },
+        { "id": "hq_5", "orderIndex": 5, "subjectTag": "History", "questionEn": "Who authored the 'Arthashastra'?", "questionHi": "'अर्थशास्त्र' की रचना किसने की थी?", "optionsEn": ["Megasthenes", "Kautilya (Chanakya)", "Kalidasa", "Banabhatta"], "optionsHi": ["मेगस्थनीज", "कौटिल्य (चाणक्य)", "कालिदास", "बाणभट्ट"], "correctIndex": 1, "explanationEn": "Kautilya (Vishnugupta/Chanakya) wrote Arthashastra on Mauryan administration and statecraft.", "explanationHi": "कौटिल्य (चाणक्य) ने मौर्य प्रशासन और राजनीति पर 'अर्थशास्त्र' लिखा था।" },
+        { "id": "hq_6", "orderIndex": 6, "subjectTag": "History", "questionEn": "Which ruler sent Buddhist missionaries to Sri Lanka?", "questionHi": "किस शासक ने बौद्ध धर्म प्रचारकों को श्रीलंका भेजा था?", "optionsEn": ["Chandragupta Maurya", "Ashoka", "Kanishka", "Harshavardhana"], "optionsHi": ["चंद्रगुप्त मौर्य", "अशोक", "कनिष्क", "हर्षवर्धन"], "correctIndex": 1, "explanationEn": "Emperor Ashoka sent his son Mahendra and daughter Sanghamitra to spread Buddhism in Sri Lanka.", "explanationHi": "सम्राट अशोक ने अपने पुत्र महेंद्र और पुत्री संघमित्रा को श्रीलंका भेजा था।" },
+        { "id": "hq_7", "orderIndex": 7, "subjectTag": "History", "questionEn": "How many Mahajanapadas are mentioned in early Buddhist texts?", "questionHi": "प्रारंभिक बौद्ध ग्रंथों में कितने महाजनपदों का उल्लेख है?", "optionsEn": ["12", "14", "16", "18"], "optionsHi": ["12", "14", "16", "18"], "correctIndex": 2, "explanationEn": "Anguttara Nikaya lists 16 Mahajanapadas, with Magadha emerging as the strongest.", "explanationHi": "अंगुत्तर निकाय में 16 महाजनपदों का उल्लेख मिलता है, जिनमें मगध सबसे शक्तिशाली बना।" },
+        { "id": "hq_8", "orderIndex": 8, "subjectTag": "History", "questionEn": "Who was the author of 'Indica'?", "questionHi": "'इंडिका' पुस्तक के लेखक कौन थे?", "optionsEn": ["Fa-Hien", "Megasthenes", "Hiuen Tsang", "Al-Biruni"], "optionsHi": ["फाह्यान", "मेगस्थनीज", "ह्वेनसांग", "अल-बिरूनी"], "correctIndex": 1, "explanationEn": "Megasthenes was the Greek ambassador at Chandragupta Maurya's court in Pataliputra.", "explanationHi": "मेगस्थनीज चंद्रगुप्त मौर्य के दरबार में यूनानी राजदूत था।" },
+        { "id": "hq_9", "orderIndex": 9, "subjectTag": "History", "questionEn": "The Prayag Prashasti was composed by:", "questionHi": "प्रयाग प्रशस्ति (इलाहाबाद स्तंभ लेख) के रचयिता कौन थे?", "optionsEn": ["Harishena", "Kalidasa", "Vishakhadatta", "Ashvaghosha"], "optionsHi": ["हरिषेण", "कालिदास", "विशाखदत्त", "अश्वघोष"], "correctIndex": 0, "explanationEn": "Harishena, court poet of Samudragupta, composed the Prayag Prashasti in Sanskrit.", "explanationHi": "समुद्रगुप्त के राजकवि हरिषेण ने संस्कृत में प्रयाग प्रशस्ति की रचना की थी।" },
+        { "id": "hq_10", "orderIndex": 10, "subjectTag": "History", "questionEn": "Who founded the Chishti Silsila in India?", "questionHi": "भारत में चिश्ती सिलसिला की स्थापना किसने की?", "optionsEn": ["Nizamuddin Auliya", "Khwaja Moinuddin Chishti", "Baba Farid", "Kabir"], "optionsHi": ["निजामुद्दीन औलिया", "ख्वाजा मोइनुद्दीन चिश्ती", "बाबा फरीद", "कबीर"], "correctIndex": 1, "explanationEn": "Khwaja Moinuddin Chishti established the Chishti Sufi order with its center at Ajmer.", "explanationHi": "ख्वाजा मोइनुद्दीन चिश्ती ने अजमेर को केंद्र बनाकर चिश्ती संप्रदाय की नींव रखी।" }
+      ],
+      "tst_geo_01": [
+        { "id": "gq_1", "orderIndex": 1, "subjectTag": "Geography", "questionEn": "Who is regarded as the father of Modern Human Geography?", "questionHi": "आधुनिक मानव भूगोल का जनक किसे माना जाता है?", "optionsEn": ["Friedrich Ratzel", "Vidal de la Blache", "Griffith Taylor", "Humboldt"], "optionsHi": ["फ्रेडरिक रैटजेल", "विडाल डी ला ब्लाश", "ग्रिफिथ टेलर", "हंबोल्ट"], "correctIndex": 0, "explanationEn": "Friedrich Ratzel wrote 'Anthropogeographie' and pioneered Environmental Determinism.", "explanationHi": "फ्रेडरिक रैटजेल ने 'एंथ्रोपोज्योग्राफी' लिखी और निश्चयवाद विचारधारा को आगे बढ़ाया।" },
+        { "id": "gq_2", "orderIndex": 2, "subjectTag": "Geography", "questionEn": "Who introduced the concept of 'Neo-Determinism' (Stop and Go)?", "questionHi": "'नव-निश्चयवाद' (रुको और जाओ) की संकल्पना किसने दी?", "optionsEn": ["Ratzel", "Griffith Taylor", "Ellen Semple", "Huntington"], "optionsHi": ["रैटजेल", "ग्रिफिथ टेलर", "एलेन सेम्पल", "हंटिंगटन"], "correctIndex": 1, "explanationEn": "Griffith Taylor proposed Neo-Determinism as a middle path between determinism and possibilism.", "explanationHi": "ग्रिफिथ टेलर ने निश्चयवाद और संभववाद के बीच का मध्यम मार्ग नव-निश्चयवाद दिया।" },
+        { "id": "gq_3", "orderIndex": 3, "subjectTag": "Geography", "questionEn": "Which continent has the highest population growth rate?", "questionHi": "किस महाद्वीप में जनसंख्या वृद्धि दर सर्वाधिक है?", "optionsEn": ["Asia", "Africa", "Europe", "South America"], "optionsHi": ["एशिया", "अफ्रीका", "यूरोप", "दक्षिण अमेरिका"], "correctIndex": 1, "explanationEn": "Africa records the highest annual population growth rate globally, while Asia has the largest total population.", "explanationHi": "विश्व में सर्वाधिक जनसंख्या एशिया में है, जबकि वृद्धि दर सबसे अधिक अफ्रीका में है।" },
+        { "id": "gq_4", "orderIndex": 4, "subjectTag": "Geography", "questionEn": "Which of the following is a 'Push' factor for migration?", "questionHi": "निम्नलिखित में से कौन प्रवास का 'प्रतिकर्ष' (Push) कारक है?", "optionsEn": ["Better jobs", "Unemployment", "Good education", "Peace & security"], "optionsHi": ["बेहतर रोजगार", "बेरोजगारी", "अच्छी शिक्षा", "शांति एवं सुरक्षा"], "correctIndex": 1, "explanationEn": "Unemployment, poverty, and natural disasters force people to leave their origin area.", "explanationHi": "बेरोजगारी, गरीबी और प्राकृतिक आपदाएँ लोगों को अपना मूल स्थान छोड़ने के लिए मजबूर करती हैं।" },
+        { "id": "gq_5", "orderIndex": 5, "subjectTag": "Geography", "questionEn": "Which state in India has the highest population density (2011 Census)?", "questionHi": "2011 की जनगणना के अनुसार भारत के किस राज्य में जनसंख्या घनत्व सर्वाधिक है?", "optionsEn": ["West Bengal", "Bihar", "Uttar Pradesh", "Kerala"], "optionsHi": ["पश्चिम बंगाल", "बिहार", "उत्तर प्रदेश", "केरल"], "correctIndex": 1, "explanationEn": "Bihar had the highest state density at 1,106 persons per sq km in Census 2011.", "explanationHi": "2011 की जनगणना के अनुसार बिहार का जनसंख्या घनत्व सर्वाधिक (1,106 व्यक्ति प्रति वर्ग किमी) था।" },
+        { "id": "gq_6", "orderIndex": 6, "subjectTag": "Geography", "questionEn": "Which crop is known as a 'Plantation Crop'?", "questionHi": "निम्नलिखित में से कौन-सी फसल 'रोपण कृषि' (Plantation Crop) है?", "optionsEn": ["Wheat", "Tea", "Rice", "Maize"], "optionsHi": ["गेहूँ", "चाय", "चावल", "मक्का"], "correctIndex": 1, "explanationEn": "Tea, coffee, rubber, and sugarcane are major commercial plantation crops.", "explanationHi": "चाय, कॉफी, रबर और गन्ना प्रमुख व्यापारिक रोपण फसलें हैं।" },
+        { "id": "gq_7", "orderIndex": 7, "subjectTag": "Geography", "questionEn": "The Human Development Index (HDI) was developed by:", "questionHi": "मानव विकास सूचकांक (HDI) किसने विकसित किया था?", "optionsEn": ["Dr. Mahbub-ul-Haq", "Amartya Sen", "Adam Smith", "Karl Marx"], "optionsHi": ["डॉ. महबूब-उल-हक", "अमर्त्य सेन", "एडम स्मिथ", "कार्ल मार्क्स"], "correctIndex": 0, "explanationEn": "Pakistani economist Dr. Mahbub-ul-Haq created HDI for UNDP in 1990.", "explanationHi": "1990 में अर्थशास्त्री डॉ. महबूब-उल-हक ने UNDP के लिए मानव विकास सूचकांक तैयार किया।" },
+        { "id": "gq_8", "orderIndex": 8, "subjectTag": "Geography", "questionEn": "Which activity belongs to the Tertiary sector?", "questionHi": "कौन-सी गतिविधि तृतीयक (Tertiary) क्षेत्र में आती है?", "optionsEn": ["Farming", "Mining", "Transport & Banking", "Manufacturing"], "optionsHi": ["खेती", "खनन", "परिवहन और बैंकिंग", "विनिर्माण"], "correctIndex": 2, "explanationEn": "Tertiary sector provides services such as transport, banking, education, and trade.", "explanationHi": "परिवहन, बैंकिंग, शिक्षा और व्यापार जैसी सेवाएँ तृतीयक क्षेत्र का हिस्सा हैं।" }
+      ],
+      "tst_pol_01": [
+        { "id": "pq_1", "orderIndex": 1, "subjectTag": "Polity", "questionEn": "In which year did the Soviet Union (USSR) disintegrate?", "questionHi": "सोवियत संघ (USSR) का विघटन किस वर्ष हुआ था?", "optionsEn": ["1989", "1990", "1991", "1992"], "optionsHi": ["1989", "1990", "1991", "1992"], "correctIndex": 2, "explanationEn": "The USSR formally dissolved in December 1991, ending the Cold War bipolarity.", "explanationHi": "दिसंबर 1991 में सोवियत संघ का विघटन हुआ और शीत युद्ध समाप्त हो गया।" },
+        { "id": "pq_2", "orderIndex": 2, "subjectTag": "Polity", "questionEn": "Who was the chairman of the Drafting Committee of the Indian Constitution?", "questionHi": "भारतीय संविधान की प्रारूप समिति के अध्यक्ष कौन थे?", "optionsEn": ["Dr. Rajendra Prasad", "Dr. B.R. Ambedkar", "Jawaharlal Nehru", "Sardar Patel"], "optionsHi": ["डॉ. राजेंद्र प्रसाद", "डॉ. बी.आर. अम्बेडकर", "जवाहरलाल नेहरू", "सरदार पटेल"], "correctIndex": 1, "explanationEn": "Dr. B.R. Ambedkar chaired the Drafting Committee of the Constituent Assembly.", "explanationHi": "डॉ. भीमराव अम्बेडकर संविधान सभा की प्रारूप समिति के अध्यक्ष थे।" },
+        { "id": "pq_3", "orderIndex": 3, "subjectTag": "Polity", "questionEn": "Which Constitutional Amendment is known as the 'Mini Constitution'?", "questionHi": "किस संविधान संशोधन को 'लघु संविधान' कहा जाता है?", "optionsEn": ["42nd Amendment", "44th Amendment", "73rd Amendment", "86th Amendment"], "optionsHi": ["42वां संशोधन", "44वां संशोधन", "73वां संशोधन", "86वां संशोधन"], "correctIndex": 0, "explanationEn": "The 42nd Amendment Act of 1976 introduced major changes including Fundamental Duties.", "explanationHi": "1976 के 42वें संशोधन में मौलिक कर्तव्य सहित कई बड़े बदलाव जोड़े गए थे।" },
+        { "id": "pq_4", "orderIndex": 4, "subjectTag": "Polity", "questionEn": "Which Article deals with the 'Right to Equality'?", "questionHi": "भारतीय संविधान का कौन-सा अनुच्छेद 'समानता के अधिकार' से संबंधित है?", "optionsEn": ["Articles 14–18", "Articles 19–22", "Articles 23–24", "Articles 25–28"], "optionsHi": ["अनुच्छेद 14–18", "अनुच्छेद 19–22", "अनुच्छेद 23–24", "अनुच्छेद 25–28"], "correctIndex": 0, "explanationEn": "Articles 14 to 18 guarantee equality before the law and prohibit discrimination.", "explanationHi": "अनुच्छेद 14 से 18 कानून के समक्ष समानता और भेदभाव के निषेध की गारंटी देते हैं।" },
+        { "id": "pq_5", "orderIndex": 5, "subjectTag": "Polity", "questionEn": "When was the Berlin Wall demolished?", "questionHi": "बर्लिन की दीवार कब गिराई गई थी?", "optionsEn": ["1985", "1989", "1991", "1995"], "optionsHi": ["1985", "1989", "1991", "1995"], "correctIndex": 1, "explanationEn": "The Berlin Wall fell on 9 November 1989, symbolizing the end of Cold War division.", "explanationHi": "9 नवंबर 1989 को बर्लिन की दीवार गिराई गई, जो शीत युद्ध के अंत का प्रतीक थी।" },
+        { "id": "pq_6", "orderIndex": 6, "subjectTag": "Polity", "questionEn": "How many Fundamental Rights do Indian citizens currently have?", "questionHi": "वर्तमान में भारतीय नागरिकों को कितने मौलिक अधिकार प्राप्त हैं?", "optionsEn": ["5", "6", "7", "8"], "optionsHi": ["5", "6", "7", "8"], "correctIndex": 1, "explanationEn": "Originally there were 7; the Right to Property was removed by the 44th Amendment leaving 6.", "explanationHi": "मूल संविधान में 7 अधिकार थे; 44वें संशोधन से संपत्ति का अधिकार हटने के बाद 6 शेष हैं।" }
+      ]
+    }
+  }
+}

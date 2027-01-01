@@ -11,12 +11,12 @@ import com.example.data.Enrollment
 import com.example.data.LegalTopic
 import com.example.data.NoteBookmark
 import com.example.data.OrderRecord
-import com.example.data.SeedCatalog
 import com.example.data.StandaloneNote
 import com.example.data.UiState
 import com.example.data.UserProfile
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -74,27 +75,56 @@ class AppViewModel(
     private val _isSubmittingOrder = MutableStateFlow(false)
     val isSubmittingOrder: StateFlow<Boolean> = _isSubmittingOrder.asStateFlow()
 
-    // Live Firestore streams with two-tier CancellationException unwrapping
-    val courses: StateFlow<List<Course>> = repository.observeCourses()
-        .catch { error ->
-            val fsErr = error.unwrapFirestoreException()
-            if (fsErr == null && error is CancellationException) throw error
-            emit(SeedCatalog.courses)
+    // Live Firestore streams with real error + retry states (zero offline seed fallbacks)
+    private val _catalogRetryTrigger = MutableStateFlow(0)
+
+    private val _coursesError = MutableStateFlow<String?>(null)
+    val coursesError: StateFlow<String?> = _coursesError.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val courses: StateFlow<List<Course>> = _catalogRetryTrigger
+        .flatMapLatest {
+            _coursesError.value = null
+            repository.observeCourses()
+                .onEach { _coursesError.value = null }
+                .catch { error ->
+                    val fsErr = error.unwrapFirestoreException()
+                    if (fsErr == null && error is CancellationException) throw error
+                    _coursesError.value = (fsErr ?: error).message ?: "Could not load courses from database."
+                    emit(emptyList())
+                }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedCatalog.courses)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     private val _isNotesLoading = MutableStateFlow(true)
     val isNotesLoading: StateFlow<Boolean> = _isNotesLoading.asStateFlow()
 
-    val standaloneNotes: StateFlow<List<StandaloneNote>> = repository.observeStandaloneNotes()
-        .onEach { _isNotesLoading.value = false }
-        .catch { error ->
-            _isNotesLoading.value = false
-            val fsErr = error.unwrapFirestoreException()
-            if (fsErr == null && error is CancellationException) throw error
-            emit(SeedCatalog.standaloneNotes)
+    private val _notesError = MutableStateFlow<String?>(null)
+    val notesError: StateFlow<String?> = _notesError.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val standaloneNotes: StateFlow<List<StandaloneNote>> = _catalogRetryTrigger
+        .flatMapLatest {
+            _isNotesLoading.value = true
+            _notesError.value = null
+            repository.observeStandaloneNotes()
+                .onEach {
+                    _isNotesLoading.value = false
+                    _notesError.value = null
+                }
+                .catch { error ->
+                    _isNotesLoading.value = false
+                    val fsErr = error.unwrapFirestoreException()
+                    if (fsErr == null && error is CancellationException) throw error
+                    _notesError.value = (fsErr ?: error).message ?: "Could not load notes from database."
+                    emit(emptyList())
+                }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedCatalog.standaloneNotes)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    fun retryCatalog() {
+        _catalogRetryTrigger.value += 1
+    }
 
     val userProfileState: StateFlow<UiState<UserProfile?>> = repository.observeUserProfile()
         .map<UserProfile?, UiState<UserProfile?>> { UiState.Success(it) }
@@ -142,7 +172,7 @@ class AppViewModel(
                     course.instructorName.lowercase().contains(q) ||
                     course.subtitle.lowercase().contains(q))
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedCatalog.courses)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val filteredNotes: StateFlow<List<StandaloneNote>> = combine(
         standaloneNotes, _selectedCategory, _selectedNoteSubject, _selectedMedium, _noteSearch
@@ -155,7 +185,7 @@ class AppViewModel(
                 (q.isEmpty() || note.title.lowercase().contains(q) ||
                     note.subject.lowercase().contains(q))
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedCatalog.standaloneNotes)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     init {
         viewModelScope.launch {

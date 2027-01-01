@@ -88,6 +88,8 @@ fun CoursesScreen(
     onMediumSelected: (String) -> Unit,
     onSearchChange: (String) -> Unit,
     onCourseClick: (Course) -> Unit,
+    errorMessage: String? = null,
+    onRetry: (() -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = Modifier
@@ -167,18 +169,35 @@ fun CoursesScreen(
             }
         }
 
-        if (courses.isEmpty()) {
+        if (errorMessage != null && courses.isEmpty()) {
             item {
                 EmptyStateCard(
                     icon = Icons.Outlined.School,
-                    title = "No batches match your filter",
-                    description = "Try clearing the search query or selecting All Classes.",
-                    actionLabel = "Reset Filters",
-                    onActionClick = {
-                        onCategorySelected("All")
-                        onMediumSelected("All")
-                        onSearchChange("")
-                    },
+                    title = "Unable to load live courses",
+                    description = errorMessage,
+                    actionLabel = if (onRetry != null) "Retry" else null,
+                    onActionClick = onRetry,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .testTag("courses_retry_card"),
+                )
+            }
+        } else if (courses.isEmpty()) {
+            val hasFilters = selectedCategory != "All" || selectedMedium != "All" || searchQuery.isNotBlank()
+            item {
+                EmptyStateCard(
+                    icon = Icons.Outlined.School,
+                    title = if (hasFilters) "No batches match your filter" else "No courses published yet",
+                    description = if (hasFilters) "Try clearing the search query or selecting All Classes."
+                    else "Courses added in the Admin Panel will appear here automatically.",
+                    actionLabel = if (hasFilters) "Reset Filters" else if (onRetry != null) "Refresh" else null,
+                    onActionClick = if (hasFilters) {
+                        {
+                            onCategorySelected("All")
+                            onMediumSelected("All")
+                            onSearchChange("")
+                        }
+                    } else onRetry,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }

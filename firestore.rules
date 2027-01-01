@@ -159,20 +159,17 @@ service cloud.firestore {
     }
 
     match /courses/{courseId} {
-      allow get: if isValidId(courseId);
-      allow list: if true;
+      allow read: if true;
       allow write: if isAdmin();
     }
 
     match /standaloneNotes/{noteId} {
-      allow get: if isValidId(noteId);
-      allow list: if true;
+      allow read: if true;
       allow write: if isAdmin();
     }
 
     match /batches/{batchId} {
-      allow get: if isValidId(batchId);
-      allow list: if true;
+      allow read: if true;
       allow write: if isAdmin();
 
       // Normalized high-scale Classroom syllabus subcollections
@@ -216,14 +213,12 @@ service cloud.firestore {
     }
 
     match /batch_chapters/{docId} {
-      allow get: if isValidId(docId);
-      allow list: if true;
+      allow read: if true;
       allow write: if isAdmin();
     }
 
     match /announcements/{docId} {
-      allow get: if isValidId(docId);
-      allow list: if true;
+      allow read: if true;
       allow write: if isAdmin();
     }
 

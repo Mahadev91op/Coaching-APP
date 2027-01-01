@@ -22,7 +22,6 @@ import kotlin.math.roundToLong
  * High-scale MCQ Test Repository:
  * - Reads /batches/{batchId}/tests ordered by orderIndex (5-min LRU/TTL cache).
  * - Reads /batches/{batchId}/tests/{testId}/questions ordered by orderIndex (5-min LRU/TTL cache).
- * - Gracefully falls back to schema-aligned Jeet Class 12 Bihar Board bilingual demo MCQs.
  * - Observes & writes immutable owner-only /users/{uid}/test_attempts/{attemptId}.
  * - Updates enrollments/{batchId}.quizScore when a student beats their best score.
  */
@@ -83,11 +82,10 @@ class TestRepository(private val context: Context) {
             emptyList()
         }
 
-        val resolved = remote.ifEmpty { TestDemoData.testPapersForBatch(batch) }
         synchronized(papersCache) {
-            papersCache[batchId] = CacheEntry(resolved, System.currentTimeMillis())
+            papersCache[batchId] = CacheEntry(remote, System.currentTimeMillis())
         }
-        return resolved
+        return remote
     }
 
     suspend fun loadQuestions(
@@ -118,11 +116,10 @@ class TestRepository(private val context: Context) {
             emptyList()
         }
 
-        val resolved = remote.ifEmpty { TestDemoData.questionsForTest(testId) }
         synchronized(questionsCache) {
-            questionsCache[cacheKey] = CacheEntry(resolved, System.currentTimeMillis())
+            questionsCache[cacheKey] = CacheEntry(remote, System.currentTimeMillis())
         }
-        return resolved
+        return remote
     }
 
     fun observeAttempts(): Flow<List<TestAttemptRecord>> {

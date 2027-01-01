@@ -43,6 +43,25 @@ function assertValidId(collectionName, id) {
   }
 }
 
+function assertValidPath(docPath) {
+  const parts = String(docPath || "").split("/");
+  if (parts.length < 2 || parts.length % 2 !== 0) {
+    throw new Error(`Invalid Firestore document path (must have even segments): ${String(docPath)}`);
+  }
+  for (const seg of parts) {
+    if (!ID_REGEX.test(seg)) {
+      throw new Error(`Invalid Firestore path segment "${seg}" in ${docPath}`);
+    }
+  }
+}
+
+function topGroupKey(docPath) {
+  const parts = docPath.split("/");
+  if (parts.length === 2) return parts[0];
+  // Group subcollections cleanly e.g. batches/*/subjects/*/chapters/*/lectures
+  return parts.map((p, idx) => (idx % 2 === 1 ? "*" : p)).join("/");
+}
+
 function readJson(relPath) {
   const fullPath = path.join(ROOT, relPath);
   return JSON.parse(fs.readFileSync(fullPath, "utf8"));
@@ -51,30 +70,30 @@ function readJson(relPath) {
 function buildOperations() {
   const bundle = readJson("firestore/seed_batches_bundle.json");
   const goalCatalog = readJson("firestore/seed_goal_catalog_main.json");
+  const extended = readJson("firestore/seed_catalog_extended.json");
   const ops = [];
   const nowMillis = Date.now();
+  const HOUR_MS = 60 * 60 * 1000;
+  const MIN_MS = 60 * 1000;
+
+  const pushDoc = (docPath, data) => {
+    assertValidPath(docPath);
+    ops.push({ path: docPath, data });
+  };
 
   for (const batch of bundle.batches || []) {
     assertValidId("batches", batch.id);
     const { id, ...data } = batch;
-    ops.push({
-      collection: "batches",
-      id,
-      data: {
-        ...data,
-        isEnabled: data.isEnabled !== false,
-      },
+    pushDoc(`batches/${id}`, {
+      ...data,
+      isEnabled: data.isEnabled !== false,
     });
   }
 
   for (const chapter of bundle.batchChapters || []) {
     assertValidId("batch_chapters", chapter.id);
     const { id, ...data } = chapter;
-    ops.push({
-      collection: "batch_chapters",
-      id,
-      data,
-    });
+    pushDoc(`batch_chapters/${id}`, data);
   }
 
   for (const notice of bundle.announcements || []) {
@@ -85,50 +104,133 @@ function buildOperations() {
       typeof data.title === "string" && data.title.trim()
         ? data.title.trim()
         : rawMsg.split(/[!.\n]/)[0].slice(0, 68) || "DevSam Academy Update";
-    ops.push({
-      collection: "announcements",
-      id,
-      data: {
-        ...data,
-        title: derivedTitle,
-        priority: data.priority || "NORMAL",
-        category: data.category || "Notice",
-        targetAudience: data.targetAudience || (data.batchId && data.batchId !== "all" ? "BATCH" : "ALL"),
-        isActive: data.isActive !== false,
-        isPinned: Boolean(data.isPinned),
-        createdAtMillis: typeof data.createdAtMillis === "number" ? data.createdAtMillis : nowMillis,
-      },
+    pushDoc(`announcements/${id}`, {
+      ...data,
+      title: derivedTitle,
+      priority: data.priority || "NORMAL",
+      category: data.category || "Notice",
+      targetAudience: data.targetAudience || (data.batchId && data.batchId !== "all" ? "BATCH" : "ALL"),
+      isActive: data.isActive !== false,
+      isPinned: Boolean(data.isPinned),
+      createdAtMillis: typeof data.createdAtMillis === "number" ? data.createdAtMillis : nowMillis,
     });
   }
 
   for (const coupon of bundle.coupons || []) {
     const code = String(coupon.code || "").trim().toUpperCase();
     assertValidId("coupons", code);
-    ops.push({
-      collection: "coupons",
-      id: code,
-      data: {
-        ...coupon,
-        code,
-        isActive: coupon.isActive !== false,
-      },
+    pushDoc(`coupons/${code}`, {
+      ...coupon,
+      code,
+      isActive: coupon.isActive !== false,
     });
   }
 
   if (bundle.paymentConfig && typeof bundle.paymentConfig === "object") {
-    ops.push({
-      collection: "payment_config",
-      id: "main",
-      data: bundle.paymentConfig,
-    });
+    pushDoc("payment_config/main", bundle.paymentConfig);
   }
 
   if (goalCatalog && typeof goalCatalog === "object") {
-    ops.push({
-      collection: "goal_catalog",
-      id: "main",
-      data: goalCatalog,
+    pushDoc("goal_catalog/main", goalCatalog);
+  }
+
+  // Extended Android catalog: courses
+  for (const course of extended.courses || []) {
+    assertValidId("courses", course.id);
+    const { id, ...data } = course;
+    pushDoc(`courses/${id}`, data);
+  }
+
+  // Extended Android catalog: standaloneNotes
+  for (const note of extended.standaloneNotes || []) {
+    assertValidId("standaloneNotes", note.id);
+    const { id, ...data } = note;
+    pushDoc(`standaloneNotes/${id}`, {
+      ...data,
+      isEnabled: data.isEnabled !== false,
     });
+  }
+
+  // Extended Android catalog: Classroom normalized subcollections
+  const classroom = extended.classroom || {};
+  const classBatchId = String(classroom.batchId || "").trim();
+  if (classBatchId) {
+    assertValidId("batches", classBatchId);
+    for (const subject of classroom.subjects || []) {
+      assertValidId("subjects", subject.id);
+      const { id, dayOffsetHours = 0, ...rest } = subject;
+      pushDoc(`batches/${classBatchId}/subjects/${id}`, {
+        ...rest,
+        batchId: classBatchId,
+        latestUpdatedAtMillis: nowMillis - dayOffsetHours * HOUR_MS,
+      });
+    }
+
+    for (const chapter of classroom.chapters || []) {
+      assertValidId("subjects", chapter.subjectId);
+      assertValidId("chapters", chapter.id);
+      const { id, subjectId, offsetHours = 0, ...rest } = chapter;
+      pushDoc(`batches/${classBatchId}/subjects/${subjectId}/chapters/${id}`, {
+        ...rest,
+        subjectId,
+        batchId: classBatchId,
+        releasedAtMillis: nowMillis - offsetHours * HOUR_MS,
+      });
+    }
+
+    for (const lecture of classroom.lectures || []) {
+      assertValidId("subjects", lecture.subjectId);
+      assertValidId("chapters", lecture.chapterId);
+      assertValidId("lectures", lecture.id);
+      const { id, subjectId, chapterId, offsetHours = 0, ...rest } = lecture;
+      pushDoc(
+        `batches/${classBatchId}/subjects/${subjectId}/chapters/${chapterId}/lectures/${id}`,
+        {
+          ...rest,
+          chapterId,
+          subjectId,
+          batchId: classBatchId,
+          youtubeUrl: rest.youtubeId ? `https://www.youtube.com/watch?v=${rest.youtubeId}` : "",
+          releasedAtMillis: nowMillis - offsetHours * HOUR_MS,
+        }
+      );
+    }
+
+    for (const session of classroom.liveSessions || []) {
+      assertValidId("live_sessions", session.id);
+      const { id, offsetMinutes = 0, ...rest } = session;
+      pushDoc(`batches/${classBatchId}/live_sessions/${id}`, {
+        ...rest,
+        batchId: classBatchId,
+        youtubeUrl: rest.youtubeId ? `https://www.youtube.com/watch?v=${rest.youtubeId}` : "",
+        scheduledStartMillis: nowMillis + offsetMinutes * MIN_MS,
+      });
+    }
+  }
+
+  // Extended Android catalog: Tests & bilingual MCQ questions
+  const testsBlock = extended.tests || {};
+  const testBatchId = String(testsBlock.batchId || "").trim();
+  if (testBatchId) {
+    assertValidId("batches", testBatchId);
+    for (const paper of testsBlock.papers || []) {
+      assertValidId("tests", paper.id);
+      const { id, ...rest } = paper;
+      pushDoc(`batches/${testBatchId}/tests/${id}`, {
+        ...rest,
+        batchId: testBatchId,
+      });
+    }
+
+    const qByTest = testsBlock.questionsByTest || {};
+    for (const [testId, questions] of Object.entries(qByTest)) {
+      assertValidId("tests", testId);
+      for (const q of questions || []) {
+        assertValidId("questions", q.id);
+        const { id, ...rest } = q;
+        pushDoc(`batches/${testBatchId}/tests/${testId}/questions/${id}`, rest);
+      }
+    }
   }
 
   return ops;
@@ -137,7 +239,8 @@ function buildOperations() {
 function summarize(ops) {
   const counts = {};
   for (const op of ops) {
-    counts[op.collection] = (counts[op.collection] || 0) + 1;
+    const key = topGroupKey(op.path);
+    counts[key] = (counts[key] || 0) + 1;
   }
   return counts;
 }
@@ -173,7 +276,8 @@ async function writeViaRestToken(ops, accessToken) {
     const maskParams = Object.keys(fields)
       .map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`)
       .join("&");
-    const url = `${baseUrl}/${encodeURIComponent(op.collection)}/${encodeURIComponent(op.id)}?${maskParams}`;
+    const encodedPath = op.path.split("/").map(encodeURIComponent).join("/");
+    const url = `${baseUrl}/${encodedPath}?${maskParams}`;
     const res = await fetch(url, {
       method: "PATCH",
       headers: {
@@ -184,7 +288,7 @@ async function writeViaRestToken(ops, accessToken) {
     });
     if (!res.ok) {
       const body = await res.text();
-      throw new Error(`REST write failed for ${op.collection}/${op.id} (HTTP ${res.status}): ${body.slice(0, 300)}`);
+      throw new Error(`REST write failed for ${op.path} (HTTP ${res.status}): ${body.slice(0, 300)}`);
     }
   }
 }
@@ -214,7 +318,7 @@ async function writeViaAdminSdk(ops) {
   for (let i = 0; i < ops.length; i += chunkSize) {
     const batch = db.batch();
     for (const op of ops.slice(i, i + chunkSize)) {
-      batch.set(db.collection(op.collection).doc(op.id), op.data, { merge: true });
+      batch.set(db.doc(op.path), op.data, { merge: true });
     }
     await batch.commit();
   }

@@ -17,7 +17,7 @@ import java.util.LinkedHashMap
  * - Normalized subcollections: batches/{batchId}/subjects/{subjectId}/chapters/{chapterId}/lectures/{lectureId}
  * - Cursor pagination (limit 20 + startAfter) for 1,000+ courses & 100k+ videos
  * - In-memory LRU + TTL cache (5 min) to crush redundant Firestore reads
- * - Graceful fallback to schema-aligned Jeet demo catalog or legacy batch_chapters
+ * - Adapts live Firestore batch_chapters documents when normalized subcollections are empty
  */
 class ClassroomRepository(private val context: Context) {
 
@@ -32,7 +32,6 @@ class ClassroomRepository(private val context: Context) {
         const val CACHE_TTL_MS = 5 * 60 * 1000L
         const val MAX_CACHE_ENTRIES = 100
         const val DEFAULT_PAGE_SIZE = 20
-        const val JEET_BATCH_ID = "jeet_bihar_12_arts"
     }
 
     private val subjectsCache = lruMap<String, CacheEntry<List<SubjectNode>>>()
@@ -82,8 +81,7 @@ class ClassroomRepository(private val context: Context) {
 
         val resolved = when {
             remote.isNotEmpty() -> remote
-            batchId == JEET_BATCH_ID -> ClassroomDemoData.subjectsForJeet(batchId)
-            legacyFolders.isNotEmpty() -> ClassroomDemoData.convertLegacyFolders(batchId, legacyFolders).first
+            legacyFolders.isNotEmpty() -> convertLegacyFolders(batchId, legacyFolders).first
             else -> emptyList()
         }
         synchronized(subjectsCache) {
@@ -136,9 +134,8 @@ class ClassroomRepository(private val context: Context) {
 
         val resolved = when {
             remotePage.items.isNotEmpty() || cursor != null -> remotePage
-            batchId == JEET_BATCH_ID -> ClassroomPage(ClassroomDemoData.chaptersForJeet(batchId, subjectId))
             legacyFolders.isNotEmpty() -> {
-                val adapted = ClassroomDemoData.convertLegacyFolders(batchId, legacyFolders)
+                val adapted = convertLegacyFolders(batchId, legacyFolders)
                 ClassroomPage(adapted.second[subjectId].orEmpty())
             }
             else -> ClassroomPage(emptyList())
@@ -198,9 +195,8 @@ class ClassroomRepository(private val context: Context) {
 
         val resolved = when {
             remotePage.items.isNotEmpty() || cursor != null -> remotePage
-            batchId == JEET_BATCH_ID -> ClassroomPage(ClassroomDemoData.lecturesForJeet(batchId, subjectId, chapterId))
             legacyFolders.isNotEmpty() -> {
-                val adapted = ClassroomDemoData.convertLegacyFolders(batchId, legacyFolders)
+                val adapted = convertLegacyFolders(batchId, legacyFolders)
                 ClassroomPage(adapted.third[chapterId].orEmpty())
             }
             else -> ClassroomPage(emptyList())
@@ -241,15 +237,79 @@ class ClassroomRepository(private val context: Context) {
             emptyList()
         }
 
-        val resolved = when {
-            remote.isNotEmpty() -> remote
-            batchId == JEET_BATCH_ID -> ClassroomDemoData.liveSessionsForJeet(batchId)
-            else -> emptyList()
-        }
         synchronized(liveCache) {
-            liveCache[batchId] = CacheEntry(resolved, System.currentTimeMillis())
+            liveCache[batchId] = CacheEntry(remote, System.currentTimeMillis())
         }
-        return resolved
+        return remote
+    }
+
+    /**
+     * Converts live Firestore `batch_chapters` folder documents into normalized
+     * Subject/Chapter/Lecture nodes so batches using legacy structure still open cleanly.
+     */
+    private fun convertLegacyFolders(
+        batchId: String,
+        folders: List<BatchSubjectFolder>,
+    ): Triple<List<SubjectNode>, Map<String, List<ChapterNode>>, Map<String, List<LectureNode>>> {
+        val subjects = mutableListOf<SubjectNode>()
+        val chaptersBySubject = mutableMapOf<String, List<ChapterNode>>()
+        val lecturesByChapter = mutableMapOf<String, List<LectureNode>>()
+
+        folders.forEachIndexed { sIdx, folder ->
+            val subId = folder.id.ifBlank { "sub_$sIdx" }
+            val chapters = folder.chapters.mapIndexed { cIdx, ch ->
+                val chId = ch.id.ifBlank { "${subId}_ch_$cIdx" }
+                val attachments = if (ch.pdfUrl.isNotBlank()) {
+                    listOf(
+                        LectureAttachment(
+                            title = "${ch.title} Notes",
+                            type = "PDF",
+                            url = ch.pdfUrl,
+                            sizeLabel = "PDF",
+                        )
+                    )
+                } else emptyList()
+                val lecture = LectureNode(
+                    id = "${chId}_lec_1",
+                    chapterId = chId,
+                    subjectId = subId,
+                    subjectName = folder.subjectName,
+                    chapterTitle = ch.title,
+                    batchId = batchId,
+                    title = ch.title,
+                    description = "Watch lecture and download attached PDF notes inside your unlocked Classroom.",
+                    teacherName = "DevSam Faculty",
+                    orderIndex = 1,
+                    durationSeconds = 0,
+                    youtubeUrl = ch.videoUrl,
+                    attachments = attachments,
+                )
+                lecturesByChapter[chId] = listOf(lecture)
+                ChapterNode(
+                    id = chId,
+                    subjectId = subId,
+                    batchId = batchId,
+                    title = ch.title,
+                    orderIndex = cIdx + 1,
+                    lectureCount = ch.lectureCount.coerceAtLeast(1),
+                    pdfCount = ch.pdfCount.coerceAtLeast(attachments.size),
+                )
+            }
+            chaptersBySubject[subId] = chapters
+            subjects.add(
+                SubjectNode(
+                    id = subId,
+                    batchId = batchId,
+                    title = folder.subjectName,
+                    iconKey = folder.iconKey,
+                    orderIndex = sIdx + 1,
+                    chapterCount = chapters.size.coerceAtLeast(folder.chapterCount),
+                    lectureCount = chapters.sumOf { it.lectureCount },
+                    pdfCount = chapters.sumOf { it.pdfCount },
+                )
+            )
+        }
+        return Triple(subjects, chaptersBySubject, lecturesByChapter)
     }
 
     /**

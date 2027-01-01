@@ -10,26 +10,14 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-
-data class BatchBundle(
-    val batches: List<BatchItem>,
-    val chapters: List<BatchSubjectFolder>,
-    val announcements: List<AnnouncementItem>,
-    val coupons: List<CouponItem>,
-    val paymentConfig: PaymentConfig,
-)
 
 class BatchRepository(private val context: Context) {
 
@@ -38,248 +26,24 @@ class BatchRepository(private val context: Context) {
     )
     private val auth = Firebase.auth
 
-    @Volatile
-    private var cachedSeed: BatchBundle? = null
-
-    private suspend fun loadSeedBundle(): BatchBundle = withContext(Dispatchers.IO) {
-        cachedSeed?.let { return@withContext it }
-        val jsonText = context.applicationContext.resources
-            .openRawResource(R.raw.batches_seed)
-            .bufferedReader()
-            .use { it.readText() }
-        val root = JSONObject(jsonText)
-
-        val payObj = root.optJSONObject("paymentConfig")
-        val enabledArr = payObj?.optJSONArray("enabledMethods")
-        val paymentConfig = PaymentConfig(
-            upiId = payObj?.optString("upiId").orEmpty().ifBlank { "devsamacademy@upi" },
-            merchantName = payObj?.optString("merchantName").orEmpty().ifBlank { "DevSam Academy" },
-            whatsappNumber = payObj?.optString("whatsappNumber").orEmpty().ifBlank { "+919876543210" },
-            supportPhone = payObj?.optString("supportPhone").orEmpty().ifBlank { "+91 98765 43210" },
-            timerSeconds = payObj?.optInt("timerSeconds", 600)?.coerceIn(60, 1800) ?: 600,
-            enabledMethods = enabledArr.toStringList().ifEmpty {
-                listOf("phonepe", "gpay", "paytm", "upi_other", "upi_qr")
-            },
-        )
-
-        val coupons = buildList {
-            val arr = root.optJSONArray("coupons") ?: JSONArray()
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                add(
-                    CouponItem(
-                        code = o.optString("code").uppercase(Locale.US),
-                        discountPercent = o.optInt("discountPercent", 0),
-                        flatDiscountInr = o.optLong("flatDiscountInr", 0L),
-                        minOrderInr = o.optLong("minOrderInr", 0L),
-                        isActive = o.optBoolean("isActive", true),
-                        description = o.optString("description"),
-                    )
-                )
-            }
-        }
-
-        val batches = buildList {
-            val arr = root.optJSONArray("batches") ?: JSONArray()
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val demoArr = o.optJSONArray("demoVideos") ?: JSONArray()
-                val demos = buildList {
-                    for (j in 0 until demoArr.length()) {
-                        val d = demoArr.optJSONObject(j) ?: continue
-                        val attArr = d.optJSONArray("attachments") ?: JSONArray()
-                        val attachments = buildList {
-                            for (k in 0 until attArr.length()) {
-                                val a = attArr.optJSONObject(k) ?: continue
-                                add(
-                                    VideoAttachment(
-                                        title = a.optString("title"),
-                                        type = a.optString("type").ifBlank { "PDF" },
-                                        url = a.optString("url"),
-                                    )
-                                )
-                            }
-                        }
-                        add(
-                            BatchDemoVideo(
-                                id = d.optString("id"),
-                                title = d.optString("title"),
-                                subject = d.optString("subject"),
-                                durationLabel = d.optString("durationLabel"),
-                                youtubeUrl = d.optString("youtubeUrl"),
-                                youtubeId = d.optString("youtubeId"),
-                                thumbnailUrl = d.optString("thumbnailUrl"),
-                                channelName = d.optString("channelName").ifBlank { "DevSam Academy" },
-                                description = d.optString("description"),
-                                attachments = attachments,
-                            )
-                        )
-                    }
-                }
-                val teacherArr = o.optJSONArray("teachers") ?: JSONArray()
-                val teachers = buildList {
-                    for (j in 0 until teacherArr.length()) {
-                        val t = teacherArr.optJSONObject(j) ?: continue
-                        add(
-                            BatchTeacher(
-                                id = t.optString("id"),
-                                name = t.optString("name"),
-                                subject = t.optString("subject"),
-                                experienceLabel = t.optString("experienceLabel"),
-                                initials = t.optString("initials").ifBlank { "DS" },
-                            )
-                        )
-                    }
-                }
-                val testArr = o.optJSONArray("tests") ?: JSONArray()
-                val tests = buildList {
-                    for (j in 0 until testArr.length()) {
-                        val t = testArr.optJSONObject(j) ?: continue
-                        add(
-                            BatchTestItem(
-                                id = t.optString("id"),
-                                title = t.optString("title"),
-                                questionsCount = t.optInt("questionsCount", 50),
-                                durationMinutes = t.optInt("durationMinutes", 45),
-                                isFree = t.optBoolean("isFree", false),
-                                dateLabel = t.optString("dateLabel"),
-                            )
-                        )
-                    }
-                }
-                val otherArr = o.optJSONArray("otherDetails") ?: JSONArray()
-                val otherDetails = buildList {
-                    for (j in 0 until otherArr.length()) {
-                        val od = otherArr.optJSONObject(j) ?: continue
-                        add(
-                            BatchOtherDetail(
-                                label = od.optString("label"),
-                                value = od.optString("value"),
-                            )
-                        )
-                    }
-                }
-                val faqArr = o.optJSONArray("faqs") ?: JSONArray()
-                val faqs = buildList {
-                    for (j in 0 until faqArr.length()) {
-                        val f = faqArr.optJSONObject(j) ?: continue
-                        add(BatchFaq(question = f.optString("question"), answer = f.optString("answer")))
-                    }
-                }
-                add(
-                    BatchItem(
-                        id = o.optString("id"),
-                        title = o.optString("title"),
-                        subtitle = o.optString("subtitle"),
-                        classTag = o.optString("classTag"),
-                        medium = o.optString("medium").ifBlank { "Hindi" },
-                        board = o.optString("board"),
-                        goalTags = o.optJSONArray("goalTags").toStringList(),
-                        startDateLabel = o.optString("startDateLabel"),
-                        statusLabel = o.optString("statusLabel").ifBlank { "Ongoing" },
-                        durationLabel = o.optString("durationLabel"),
-                        validityLabel = o.optString("validityLabel"),
-                        supportContact = o.optString("supportContact").ifBlank { paymentConfig.supportPhone },
-                        subjectsSummary = o.optString("subjectsSummary"),
-                        bannerUrl = o.optString("bannerUrl"),
-                        bannerKey = o.optString("bannerKey"),
-                        accentToken = o.optString("accentToken").ifBlank { "lavender" },
-                        termsSummary = o.optString("termsSummary"),
-                        mrpInr = o.optLong("mrpInr", 0L),
-                        salePriceInr = o.optLong("salePriceInr", 0L),
-                        offerBannerText = o.optString("offerBannerText"),
-                        highlights = o.optJSONArray("highlights").toStringList(),
-                        demoVideos = demos,
-                        teachers = teachers,
-                        tests = tests,
-                        otherDetails = otherDetails,
-                        faqs = faqs,
-                        isEnabled = o.optBoolean("isEnabled", true),
-                    )
-                )
-            }
-        }
-
-        val chapters = buildList {
-            val arr = root.optJSONArray("batchChapters") ?: JSONArray()
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val chArr = o.optJSONArray("chapters") ?: JSONArray()
-                val items = buildList {
-                    for (j in 0 until chArr.length()) {
-                        val c = chArr.optJSONObject(j) ?: continue
-                        add(
-                            BatchChapterItem(
-                                id = c.optString("id"),
-                                title = c.optString("title"),
-                                lectureCount = c.optInt("lectureCount", 0),
-                                pdfCount = c.optInt("pdfCount", 0),
-                                videoUrl = c.optString("videoUrl"),
-                                pdfUrl = c.optString("pdfUrl"),
-                            )
-                        )
-                    }
-                }
-                add(
-                    BatchSubjectFolder(
-                        id = o.optString("id"),
-                        batchId = o.optString("batchId"),
-                        subjectName = o.optString("subjectName"),
-                        iconKey = o.optString("iconKey").ifBlank { "notices" },
-                        chapterCount = o.optInt("chapterCount", items.size),
-                        chapters = items,
-                    )
-                )
-            }
-        }
-
-        val announcements = buildList {
-            val arr = root.optJSONArray("announcements") ?: JSONArray()
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                add(
-                    AnnouncementItem(
-                        id = o.optString("id"),
-                        batchId = o.optString("batchId").ifBlank { "all" },
-                        authorName = o.optString("authorName").ifBlank { "DevSam Academy" },
-                        message = o.optString("message"),
-                        liveLink = o.optString("liveLink"),
-                        bannerUrl = o.optString("bannerUrl"),
-                        postedLabel = o.optString("postedLabel"),
-                    )
-                )
-            }
-        }
-
-        BatchBundle(batches, chapters, announcements, coupons, paymentConfig).also { cachedSeed = it }
-    }
-
     suspend fun loadBatches(): List<BatchItem> {
-        val seed = loadSeedBundle().batches
-        return try {
-            val snap = db.collection("batches").get().await()
-            val remote = snap.toObjects(BatchItem::class.java).filter { it.isEnabled && it.title.isNotBlank() }
-            remote.ifEmpty { seed }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            seed
-        }
+        val snap = db.collection("batches").get().await()
+        return snap.toObjects(BatchItem::class.java)
+            .filter { it.isEnabled && it.title.isNotBlank() }
     }
 
     suspend fun loadBatchChapters(batchId: String): List<BatchSubjectFolder> {
-        val seed = loadSeedBundle().chapters
-        val remote = try {
-            val snap = db.collection("batch_chapters").whereEqualTo("batchId", batchId).get().await()
+        return try {
+            val snap = db.collection("batch_chapters")
+                .whereEqualTo("batchId", batchId)
+                .get()
+                .await()
             snap.toObjects(BatchSubjectFolder::class.java)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             emptyList()
         }
-        if (remote.isNotEmpty()) return remote
-        val matchingSeed = seed.filter { it.batchId == batchId }
-        return matchingSeed.ifEmpty { seed.filter { it.batchId == "jeet_bihar_12_arts" } }
     }
 
     fun observeAnnouncements(): Flow<List<AnnouncementItem>> =
@@ -402,36 +166,29 @@ class BatchRepository(private val context: Context) {
     }
 
     suspend fun loadCoupons(): List<CouponItem> {
-        val seed = loadSeedBundle().coupons
         return try {
             val snap = db.collection("coupons").get().await()
-            val remote = snap.toObjects(CouponItem::class.java).filter { it.isActive && it.code.isNotBlank() }
-            remote.ifEmpty { seed }
+            snap.toObjects(CouponItem::class.java)
+                .filter { it.isActive && it.code.isNotBlank() }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            seed
+            emptyList()
         }
     }
 
     suspend fun loadPaymentConfig(): PaymentConfig {
-        val seed = loadSeedBundle().paymentConfig
         return try {
             val snap = db.collection("payment_config").document("main").get().await()
             if (!snap.exists()) {
-                seed
+                PaymentConfig()
             } else {
-                val remote = snap.toObject(PaymentConfig::class.java) ?: seed
-                remote.copy(
-                    merchantName = remote.merchantName.ifBlank { seed.merchantName },
-                    whatsappNumber = remote.whatsappNumber.ifBlank { seed.whatsappNumber },
-                    supportPhone = remote.supportPhone.ifBlank { seed.supportPhone },
-                )
+                snap.toObject(PaymentConfig::class.java) ?: PaymentConfig()
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            seed
+            PaymentConfig()
         }
     }
 
@@ -675,16 +432,6 @@ class BatchRepository(private val context: Context) {
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, orderRef.path)
             Result.failure(IllegalArgumentException(e.message ?: "Could not submit UPI order. Please try again."))
-        }
-    }
-
-    private fun JSONArray?.toStringList(): List<String> {
-        if (this == null) return emptyList()
-        return buildList {
-            for (i in 0 until length()) {
-                val value = optString(i)
-                if (value.isNotBlank()) add(value)
-            }
         }
     }
 }

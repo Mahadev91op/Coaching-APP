@@ -88,8 +88,8 @@ import com.example.data.PlaybackResumeStore
 import com.example.data.RazorpayPaymentService
 import com.example.data.ReferralConfig
 import com.example.data.McqQuestion
+import com.example.data.Course
 import com.example.data.NewChapterAlertItem
-import com.example.data.SeedCatalog
 import com.example.data.StandaloneNote
 import com.example.data.SubjectNode
 import com.example.data.TestAttemptRecord
@@ -480,9 +480,57 @@ private fun PreviewHomeShell(
     val scope = rememberCoroutineScope()
     val guestContext = LocalContext.current
     val guestBatchRepo = remember(guestContext) { BatchRepository(guestContext.applicationContext) }
+    val guestCoachingRepo = remember(guestContext) { CoachingRepository(guestContext.applicationContext) }
     var guestBatches by remember { mutableStateOf<List<BatchItem>>(emptyList()) }
-    LaunchedEffect(guestBatchRepo) {
-        guestBatches = guestBatchRepo.loadBatches()
+    var guestBatchesLoading by remember { mutableStateOf(true) }
+    var guestBatchesError by remember { mutableStateOf<String?>(null) }
+    var guestRetryTick by remember { mutableIntStateOf(0) }
+    var guestCourses by remember { mutableStateOf<List<Course>>(emptyList()) }
+    var guestCoursesError by remember { mutableStateOf<String?>(null) }
+    var guestNotes by remember { mutableStateOf<List<StandaloneNote>>(emptyList()) }
+    var guestNotesLoading by remember { mutableStateOf(true) }
+    var guestNotesError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(guestBatchRepo, guestRetryTick) {
+        guestBatchesLoading = true
+        guestBatchesError = null
+        try {
+            guestBatches = guestBatchRepo.loadBatches()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            guestBatches = emptyList()
+            guestBatchesError = e.message ?: "Could not load live batches from database."
+        } finally {
+            guestBatchesLoading = false
+        }
+    }
+    LaunchedEffect(guestCoachingRepo, guestRetryTick) {
+        guestCoursesError = null
+        try {
+            guestCoachingRepo.observeCourses().collect { guestCourses = it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            guestCourses = emptyList()
+            guestCoursesError = e.message ?: "Could not load live courses from database."
+        }
+    }
+    LaunchedEffect(guestCoachingRepo, guestRetryTick) {
+        guestNotesLoading = true
+        guestNotesError = null
+        try {
+            guestCoachingRepo.observeStandaloneNotes().collect {
+                guestNotes = it
+                guestNotesLoading = false
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            guestNotes = emptyList()
+            guestNotesError = e.message ?: "Could not load live notes from database."
+            guestNotesLoading = false
+        }
     }
 
     BackHandler(enabled = selectedTab != AppTab.HOME) { selectedTab = AppTab.HOME }
@@ -524,6 +572,8 @@ private fun PreviewHomeShell(
                     selectedGoalLabel = onboarding.selectedGoalLabel,
                     batches = guestBatches,
                     enrollments = emptyList(),
+                    isBatchesLoading = guestBatchesLoading,
+                    batchesError = guestBatchesError,
                     hasUnreadAnnouncements = true,
                     onOpenMenu = { onSignInRequest() },
                     onOpenAnnouncements = { onSignInRequest() },
@@ -532,16 +582,19 @@ private fun PreviewHomeShell(
                     onExploreNotes = { selectedTab = AppTab.NOTES },
                     onOpenClasses = { onSignInRequest() },
                     onOpenBatchDetail = { onSignInRequest() },
+                    onRetryBatches = { guestRetryTick += 1 },
                     onOpenLegal = onOpenLegal,
                 )
 
                 AppTab.COURSES -> CoursesScreen(
-                    courses = SeedCatalog.courses.filter {
+                    courses = guestCourses.filter {
                         selectedCategory == "All" || it.category == selectedCategory
                     },
                     selectedCategory = selectedCategory,
                     selectedMedium = "All",
                     searchQuery = "",
+                    errorMessage = guestCoursesError,
+                    onRetry = { guestRetryTick += 1 },
                     onCategorySelected = { selectedCategory = it },
                     onMediumSelected = {},
                     onSearchChange = {},
@@ -549,12 +602,14 @@ private fun PreviewHomeShell(
                 )
 
                 AppTab.NOTES -> NotesStoreScreen(
-                    allNotes = SeedCatalog.standaloneNotes,
+                    allNotes = guestNotes,
                     selectedSubject = "All",
                     selectedMedium = "All",
                     searchQuery = "",
                     bookmarkedIds = emptySet(),
                     ownedNoteIds = emptySet(),
+                    isLoading = guestNotesLoading,
+                    errorMessage = guestNotesError,
                     hasUnreadAnnouncements = true,
                     onOpenMenu = { onSignInRequest() },
                     onOpenAnnouncements = { onSignInRequest() },
@@ -565,6 +620,7 @@ private fun PreviewHomeShell(
                     onOpenNote = { onSignInRequest() },
                     onBuyClick = { onSignInRequest() },
                     onResetFilters = { selectedCategory = "All" },
+                    onRetry = { guestRetryTick += 1 },
                 )
 
                 AppTab.CLASSES, AppTab.PROFILE -> AuthScreen(
@@ -653,6 +709,7 @@ private fun AuthenticatedAppShell(
     val courses by viewModel.courses.collectAsStateWithLifecycle()
     val standaloneNotes by viewModel.standaloneNotes.collectAsStateWithLifecycle()
     val isNotesLoading by viewModel.isNotesLoading.collectAsStateWithLifecycle()
+    val notesError by viewModel.notesError.collectAsStateWithLifecycle()
     val filteredNotes by viewModel.filteredNotes.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val userProfileState by viewModel.userProfileState.collectAsStateWithLifecycle()
@@ -686,6 +743,8 @@ private fun AuthenticatedAppShell(
     // Batch catalog + Checkout flow state (100% Firestore-driven)
     var batches by remember { mutableStateOf<List<BatchItem>>(emptyList()) }
     var isBatchesLoading by remember { mutableStateOf(true) }
+    var batchesError by remember { mutableStateOf<String?>(null) }
+    var batchesRetryTick by remember { mutableIntStateOf(0) }
     var isAnnouncementsLoading by remember { mutableStateOf(true) }
     var batchSearch by remember { mutableStateOf("") }
     var allAnnouncements by remember { mutableStateOf<List<AnnouncementItem>>(emptyList()) }
@@ -761,9 +820,17 @@ private fun AuthenticatedAppShell(
         bottomBarOffsetPx = 0f
     }
 
-    LaunchedEffect(batchRepo) {
+    LaunchedEffect(batchRepo, batchesRetryTick) {
         isBatchesLoading = true
-        batches = batchRepo.loadBatches()
+        batchesError = null
+        try {
+            batches = batchRepo.loadBatches()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            batches = emptyList()
+            batchesError = e.message ?: "Could not load live batches from database."
+        }
         coupons = batchRepo.loadCoupons()
         paymentConfig = batchRepo.loadPaymentConfig()
         referralConfig = batchRepo.loadReferralConfig()
@@ -1778,6 +1845,8 @@ private fun AuthenticatedAppShell(
                                 enrolledBatchIds = enrolledBatchIds,
                                 bookmarkedIds = bookmarkedIds,
                                 isBatchesLoading = isBatchesLoading,
+                                batchesError = batchesError,
+                                onRetryBatches = { batchesRetryTick += 1 },
                                 hasUnreadAnnouncements = hasUnreadAnnouncements ||
                                     (homeLiveSession?.second?.isLiveNow == true) ||
                                     newChapterAlerts.isNotEmpty(),
@@ -1845,6 +1914,8 @@ private fun AuthenticatedAppShell(
                         AppTab.COURSES -> BatchesFeedScreen(
                             batches = batches,
                             isLoading = isBatchesLoading,
+                            errorMessage = batchesError,
+                            onRetry = { batchesRetryTick += 1 },
                             selectedGoalLabel = profile?.selectedGoalLabel?.takeIf { it.isNotBlank() } ?: selectedGoalLabel,
                             searchQuery = batchSearch,
                             enrolledBatchIds = enrolledBatchIds,
@@ -1874,6 +1945,8 @@ private fun AuthenticatedAppShell(
                                 bookmarkedIds = bookmarkedIds,
                                 ownedNoteIds = ownedNoteIds,
                                 isLoading = isNotesLoading,
+                                errorMessage = notesError,
+                                onRetry = { viewModel.retryCatalog() },
                                 demoBuyingNoteId = demoBuyingNoteId,
                                 hasUnreadAnnouncements = hasUnreadAnnouncements,
                                 onOpenMenu = { flowScope.launch { drawerState.open() } },

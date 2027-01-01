@@ -82,6 +82,7 @@ fun NotesStoreScreen(
     bookmarkedIds: Set<String>,
     ownedNoteIds: Set<String>,
     isLoading: Boolean = false,
+    errorMessage: String? = null,
     demoBuyingNoteId: String? = null,
     hasUnreadAnnouncements: Boolean = true,
     onOpenMenu: () -> Unit,
@@ -94,6 +95,7 @@ fun NotesStoreScreen(
     onBuyClick: (StandaloneNote) -> Unit,
     onDemoBuyClick: ((StandaloneNote) -> Unit)? = null,
     onResetFilters: () -> Unit,
+    onRetry: (() -> Unit)? = null,
 ) {
     var selectedGrouping by remember { mutableStateOf("All") }
 
@@ -384,6 +386,32 @@ fun NotesStoreScreen(
             if (isLoading) {
                 item(key = "notes_skeleton", contentType = "skeleton") {
                     NotesStoreSkeletonList()
+                }
+            } else if (errorMessage != null && activeNotes.isEmpty()) {
+                item(key = "notes_error_state", contentType = "error_state") {
+                    EmptyStateCard(
+                        icon = Icons.Outlined.AutoStories,
+                        title = "Unable to load live notes",
+                        description = errorMessage,
+                        actionLabel = if (onRetry != null) "Retry" else null,
+                        onActionClick = onRetry,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .testTag("notes_retry_card"),
+                    )
+                }
+            } else if (activeNotes.isEmpty()) {
+                item(key = "notes_db_empty_state", contentType = "empty_state") {
+                    EmptyStateCard(
+                        icon = Icons.Outlined.AutoStories,
+                        title = "No notes published yet",
+                        description = "Notes added in the Admin Panel will appear here automatically.",
+                        actionLabel = if (onRetry != null) "Refresh" else null,
+                        onActionClick = onRetry,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .testTag("notes_refresh_card"),
+                    )
                 }
             } else if (filteredNotes.isEmpty()) {
                 item(key = "notes_empty_state", contentType = "empty_state") {

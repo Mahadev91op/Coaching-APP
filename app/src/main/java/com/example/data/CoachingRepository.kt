@@ -51,61 +51,49 @@ class CoachingRepository(private val db: FirebaseFirestore) {
     // --- Public Catalog (Zero PII, Read-Only for students) ---
 
     fun observeCourses(): Flow<List<Course>> = flow {
-        val uid = requireUserId()
         val path = "courses"
         emitAll(
             db.collection(path)
                 .snapshots()
                 .map { snapshot ->
-                    val remote = snapshot.toObjects(
+                    snapshot.toObjects(
                         Course::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     ).filter { it.title.isNotBlank() }
-                    if (remote.isEmpty()) SeedCatalog.courses
-                    else {
-                        val remoteIds = remote.map { it.id }.toSet()
-                        remote + SeedCatalog.courses.filterNot { it.id in remoteIds }
-                    }
                 }
                 .catch { error ->
                     val firestoreError = generateSequence(error) { it.cause }
                         .filterIsInstance<FirebaseFirestoreException>()
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
-                    if (auth.currentUser?.uid == uid) {
+                    auth.currentUser?.uid?.let {
                         handleFirestoreError(firestoreError ?: error, OperationType.LIST, path)
                     }
-                    emit(SeedCatalog.courses)
+                    throw (firestoreError ?: error)
                 }
         )
     }
 
     fun observeStandaloneNotes(): Flow<List<StandaloneNote>> = flow {
-        val uid = requireUserId()
         val path = "standaloneNotes"
         emitAll(
             db.collection(path)
                 .snapshots()
                 .map { snapshot ->
-                    val remote = snapshot.toObjects(
+                    snapshot.toObjects(
                         StandaloneNote::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                     ).filter { it.title.isNotBlank() }
-                    if (remote.isEmpty()) SeedCatalog.standaloneNotes
-                    else {
-                        val remoteIds = remote.map { it.id }.toSet()
-                        remote + SeedCatalog.standaloneNotes.filterNot { it.id in remoteIds }
-                    }
                 }
                 .catch { error ->
                     val firestoreError = generateSequence(error) { it.cause }
                         .filterIsInstance<FirebaseFirestoreException>()
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
-                    if (auth.currentUser?.uid == uid) {
+                    auth.currentUser?.uid?.let {
                         handleFirestoreError(firestoreError ?: error, OperationType.LIST, path)
                     }
-                    emit(SeedCatalog.standaloneNotes)
+                    throw (firestoreError ?: error)
                 }
         )
     }

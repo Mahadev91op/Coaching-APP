@@ -72,6 +72,7 @@ import com.example.ui.theme.ApexTheme
 fun BatchesFeedScreen(
     batches: List<BatchItem>,
     isLoading: Boolean,
+    errorMessage: String? = null,
     selectedGoalLabel: String,
     searchQuery: String,
     enrolledBatchIds: Set<String> = emptySet(),
@@ -87,6 +88,7 @@ fun BatchesFeedScreen(
     onBuyNowClick: (BatchItem) -> Unit,
     onEnterClassroom: (BatchItem) -> Unit = onBatchClick,
     onToggleBookmark: (BatchItem) -> Unit = {},
+    onRetry: (() -> Unit)? = null,
 ) {
     var showAllGoals by remember(selectedGoalLabel) { mutableStateOf(false) }
 
@@ -383,7 +385,97 @@ fun BatchesFeedScreen(
                     }
                 }
 
-                if (visibleBatches.isEmpty()) {
+                if (errorMessage != null && batches.isEmpty()) {
+                    item(key = "error_state", contentType = "error_state") {
+                        Surface(
+                            color = ApexTheme.colors.cardSurface,
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.School,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                                Text(
+                                    text = "Unable to load live batches",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = errorMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ApexTheme.colors.slateText,
+                                )
+                                if (onRetry != null) {
+                                    Button(
+                                        onClick = onRetry,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                        modifier = Modifier.testTag("batches_retry_button"),
+                                    ) {
+                                        Text("Retry", fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (batches.isEmpty()) {
+                    item(key = "db_empty_state", contentType = "empty_state") {
+                        Surface(
+                            color = ApexTheme.colors.cardSurface,
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, ApexTheme.colors.borderStrong),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.School,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                                Text(
+                                    text = "No batches published yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Batches added in the Admin Panel will appear here automatically.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ApexTheme.colors.slateText,
+                                )
+                                if (onRetry != null) {
+                                    Button(
+                                        onClick = onRetry,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                        modifier = Modifier.testTag("batches_refresh_button"),
+                                    ) {
+                                        Text("Refresh", fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (visibleBatches.isEmpty()) {
                     item(key = "empty_state", contentType = "empty_state") {
                         Surface(
                             color = ApexTheme.colors.cardSurface,

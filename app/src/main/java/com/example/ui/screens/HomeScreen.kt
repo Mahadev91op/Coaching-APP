@@ -125,6 +125,7 @@ fun HomeScreen(
     enrolledBatchIds: Set<String> = emptySet(),
     bookmarkedIds: Set<String> = emptySet(),
     isBatchesLoading: Boolean = false,
+    batchesError: String? = null,
     hasUnreadAnnouncements: Boolean = false,
     featuredLiveSession: Pair<BatchItem, LiveSessionNode>? = null,
     continueWatchingEntry: PlaybackResumeEntry? = null,
@@ -142,6 +143,7 @@ fun HomeScreen(
     onResumeLecture: (PlaybackResumeEntry) -> Unit = {},
     onOpenNewChapter: (NewChapterAlertItem) -> Unit = {},
     onToggleBatchBookmark: (BatchItem) -> Unit = {},
+    onRetryBatches: (() -> Unit)? = null,
     onOpenLegal: (LegalTopic) -> Unit,
 ) {
     var showStreakDialog by remember { mutableStateOf(false) }
@@ -513,6 +515,80 @@ fun HomeScreen(
                                         if (isEnrolled) onEnterClassroom(batch) else onOpenBatchDetail(batch)
                                     },
                                 )
+                            }
+                        }
+                    }
+                }
+            } else if (batchesError != null) {
+                item(key = "home_batches_error", contentType = "batches_error") {
+                    Surface(
+                        color = ApexTheme.colors.cardSurface,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Could not load live batches",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = batchesError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ApexTheme.colors.slateText,
+                            )
+                            if (onRetryBatches != null) {
+                                Button(
+                                    onClick = onRetryBatches,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier.testTag("home_batches_retry_button"),
+                                ) {
+                                    Text("Retry", fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                item(key = "home_batches_empty", contentType = "batches_empty") {
+                    Surface(
+                        color = ApexTheme.colors.cardSurface,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, ApexTheme.colors.borderStrong),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "No batches published yet",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Live batches added in the Admin Panel will appear here right away.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ApexTheme.colors.slateText,
+                            )
+                            if (onRetryBatches != null) {
+                                TextButton(
+                                    onClick = onRetryBatches,
+                                    modifier = Modifier.testTag("home_batches_refresh_button"),
+                                ) {
+                                    Text("Refresh", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
