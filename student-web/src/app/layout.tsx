@@ -29,7 +29,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${inter.variable} ${jakarta.variable}`} suppressHydrationWarning>
-      <body>
+      <body suppressHydrationWarning>
         <AppProvider>
           <Shell>{children}</Shell>
         </AppProvider>
