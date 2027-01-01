@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   Layers,
@@ -18,7 +18,6 @@ import {
   LogOut,
   Menu,
   X,
-  GraduationCap,
 } from "lucide-react";
 import type { AdminModule } from "../lib/types";
 import { useAdmin } from "../lib/auth";
@@ -55,6 +54,21 @@ export const Shell: React.FC<{
   const { user, role, isDark, toggleTheme, logout } = useAdmin();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileOpen]);
+
+  const activeLabel = NAV_ITEMS.find((i) => i.id === activeModule)?.label || "Dashboard";
   const groups = ["Overview", "Content", "Operations", "System"];
 
   const renderSidebarContent = () => (
@@ -62,9 +76,11 @@ export const Shell: React.FC<{
       {/* Brand header */}
       <div className="flex items-center justify-between px-4 h-16 border-b border-border shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-input bg-ink text-card flex items-center justify-center shrink-0">
-            <GraduationCap className="w-5 h-5" />
-          </div>
+          <img
+            src="/images/devsam-logo.png"
+            alt="DevSam Academy"
+            className="w-9 h-9 rounded-input object-cover border border-border shrink-0"
+          />
           <div className="min-w-0">
             <p className="text-sm font-extrabold text-ink leading-none truncate">DevSam Academy</p>
             <p className="text-[11px] font-semibold text-muted mt-0.5">Astryx Admin CMS</p>
@@ -159,7 +175,7 @@ export const Shell: React.FC<{
   );
 
   return (
-    <div className="min-h-screen bg-canvas flex">
+    <div className="min-h-screen bg-canvas flex overflow-x-hidden">
       {/* Desktop sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 border-r border-border bg-card sticky top-0 h-screen">
         {renderSidebarContent()}
@@ -177,18 +193,22 @@ export const Shell: React.FC<{
 
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-16 bg-card/90 backdrop-blur-md border-b border-border px-4 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 h-14 sm:h-16 bg-card/95 backdrop-blur-md border-b border-border px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
+              type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden w-10 h-10 rounded-input border border-border-strong flex items-center justify-center text-ink hover:bg-well"
+              className="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-input border border-border-strong flex items-center justify-center text-ink hover:bg-well shrink-0"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-success shrink-0" />
-              <span className="text-xs font-bold text-muted truncate">
+              <span className="lg:hidden text-sm font-extrabold text-ink truncate">
+                {activeLabel}
+              </span>
+              <span className="hidden lg:inline text-xs font-bold text-muted truncate">
                 Live Firestore Connected
               </span>
             </div>

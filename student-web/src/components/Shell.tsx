@@ -15,14 +15,17 @@ import {
   X,
   Sun,
   Moon,
-  GraduationCap,
   ChevronDown,
   Flame,
   LogOut,
   LogIn,
+  Bell,
+  MessageCircle,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
+import { SUPPORT_CONFIG, type LegalTopicKey } from "@/lib/androidParity";
 import { AuthModal, GoalPickerModal } from "./Modals";
+import { LegalModal } from "./LegalModal";
 import { Badge, Button, ToastViewport } from "./ui";
 
 const PRIMARY_NAV = [
@@ -56,8 +59,8 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hideBottomNav, setHideBottomNav] = useState(false);
+  const [legalTopic, setLegalTopic] = useState<LegalTopicKey | null>(null);
 
-  // Auto-hide bottom bar on scroll down (mirroring Android SlimBottomNavigationBar)
   useEffect(() => {
     let lastY = window.scrollY;
     const onScroll = () => {
@@ -70,14 +73,27 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Lock background scroll & support Escape close when mobile drawer is open
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [drawerOpen]);
+
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname.startsWith(href);
   };
 
-  // Hide chrome during focused MCQ exam route for distraction-free mode
   const isExamMode = /\/classroom\/[^/]+\/tests\/[^/]+/.test(pathname);
-
   if (isExamMode) {
     return (
       <>
@@ -91,13 +107,14 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   const goalLabel = selectedGoalLabel || (selectedCategory === "All" ? "All Exams" : selectedCategory);
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col">
+    <div className="min-h-screen bg-canvas flex flex-col overflow-x-hidden">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 h-16 bg-card/90 backdrop-blur-md border-b border-border">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
-          {/* Left: Hamburger + Brand */}
+      <header className="sticky top-0 z-40 h-14 sm:h-16 bg-card/95 backdrop-blur-md border-b border-border">
+        <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+          {/* Left: Hamburger + Real DevSam Logo */}
           <div className="flex items-center gap-2.5 min-w-0">
             <button
+              type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
               className="lg:hidden w-10 h-10 rounded-input border border-border-strong bg-card hover:bg-well flex items-center justify-center text-ink shrink-0"
@@ -105,15 +122,17 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
               <Menu className="w-5 h-5" />
             </button>
             <Link href="/" className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-input bg-ink text-card flex items-center justify-center shrink-0">
-                <GraduationCap className="w-5 h-5" />
-              </div>
+              <img
+                src="/images/devsam-logo.png"
+                alt="DevSam Academy"
+                className="w-9 h-9 rounded-input object-cover border border-border shrink-0"
+              />
               <div className="min-w-0">
                 <p className="text-sm sm:text-base font-extrabold text-ink leading-none truncate">
                   DevSam Academy
                 </p>
                 <p className="hidden sm:block text-[11px] font-semibold text-muted mt-0.5">
-                  Learn Smart • Score High
+                  Official Learning Platform
                 </p>
               </div>
             </Link>
@@ -139,9 +158,10 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             })}
           </nav>
 
-          {/* Right: Goal Pill + Streak + Theme + Auth */}
+          {/* Right: Goal Pill + Streak + Notices Bell + Theme + Auth */}
           <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={() => setGoalModalOpen(true)}
               className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-well border border-border-strong text-xs font-extrabold text-ink hover:border-brand/50 transition max-w-[160px]"
             >
@@ -159,10 +179,19 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
               </Link>
             )}
 
+            <Link
+              href="/announcements"
+              aria-label="Announcements"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-input border border-border-strong bg-card hover:bg-well flex items-center justify-center text-ink shrink-0"
+            >
+              <Bell className="w-4 h-4" />
+            </Link>
+
             <button
+              type="button"
               onClick={toggleTheme}
               aria-label="Toggle color theme"
-              className="w-10 h-10 rounded-input border border-border-strong bg-card hover:bg-well flex items-center justify-center text-ink"
+              className="hidden sm:flex w-10 h-10 rounded-input border border-border-strong bg-card hover:bg-well items-center justify-center text-ink shrink-0"
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -170,7 +199,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             {user ? (
               <Link
                 href="/profile"
-                className="flex items-center gap-2 h-10 pl-1.5 pr-3 rounded-full border border-border-strong bg-card hover:bg-well transition"
+                className="flex items-center gap-2 h-9 sm:h-10 pl-1 pr-1 sm:pl-1.5 sm:pr-3 rounded-full border border-border-strong bg-card hover:bg-well transition shrink-0"
               >
                 {user.photoURL ? (
                   <img
@@ -195,10 +224,10 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                 onClick={() =>
                   openAuthModal("Sign in with Google to sync courses, test scores & notes.")
                 }
-                className="h-10 px-3.5"
+                className="h-9 sm:h-10 px-2.5 sm:px-3.5 shrink-0"
               >
                 <LogIn className="w-4 h-4" />
-                <span>Sign In</span>
+                <span className="hidden sm:inline">Sign In</span>
               </Button>
             )}
           </div>
@@ -210,49 +239,75 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         {children}
       </main>
 
-      {/* Desktop Footer */}
-      <footer className="hidden lg:block border-t border-border bg-card/60">
-        <div className="max-w-7xl mx-auto px-6 py-6 flex items-center justify-between text-xs text-muted">
-          <div className="flex items-center gap-2 font-bold text-slate">
-            <GraduationCap className="w-4 h-4 text-brand" />
-            DevSam Academy — Synced with Android App
+      {/* Desktop & Tablet Footer with LegalTopic Sheets + WhatsApp Support */}
+      <footer className="hidden lg:block border-t border-border bg-card/70">
+        <div className="max-w-7xl mx-auto px-6 py-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <img
+              src="/images/devsam-logo.png"
+              alt="DevSam Academy"
+              className="w-8 h-8 rounded-lg object-cover border border-border"
+            />
+            <div>
+              <p className="text-sm font-extrabold text-ink">DevSam Academy</p>
+              <p className="text-xs text-muted">{SUPPORT_CONFIG.tagline}</p>
+            </div>
           </div>
-          <div className="flex items-center gap-5 font-semibold">
-            <Link href="/batches" className="hover:text-ink">Batches</Link>
-            <Link href="/notes" className="hover:text-ink">Notes Store</Link>
-            <Link href="/courses" className="hover:text-ink">Courses</Link>
-            <Link href="/announcements" className="hover:text-ink">Announcements</Link>
+
+          <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-slate">
+            <button type="button" onClick={() => setLegalTopic("about")} className="hover:text-brand">About</button>
+            <button type="button" onClick={() => setLegalTopic("privacy")} className="hover:text-brand">Privacy</button>
+            <button type="button" onClick={() => setLegalTopic("terms")} className="hover:text-brand">Terms</button>
+            <button type="button" onClick={() => setLegalTopic("refund")} className="hover:text-brand">Refunds</button>
+            <button type="button" onClick={() => setLegalTopic("contact")} className="hover:text-brand">Contact</button>
+            <a
+              href={`https://wa.me/${SUPPORT_CONFIG.whatsappDigits}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 h-8 px-3 rounded-full bg-whatsapp text-white font-extrabold hover:opacity-90"
+            >
+              <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Help
+            </a>
           </div>
         </div>
       </footer>
 
-      {/* Mobile Slim Auto-Hiding Bottom Nav (58px) */}
+      {/* Mobile Slim Auto-Hiding Bottom Nav (matches Android SlimBottomNavigationBar) */}
       <nav
-        className={`lg:hidden fixed bottom-0 inset-x-0 z-30 h-[62px] bg-card/95 backdrop-blur-md border-t border-border flex items-center justify-around px-1 transition-transform duration-200 ${
+        aria-label="Bottom Navigation"
+        className={`lg:hidden fixed bottom-0 inset-x-0 z-30 bg-card/95 backdrop-blur-md border-t border-border pb-safe transition-transform duration-200 ${
           hideBottomNav ? "translate-y-full" : "translate-y-0"
         }`}
       >
-        {PRIMARY_NAV.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center justify-center gap-0.5 min-w-[60px] h-12 rounded-xl transition ${
-                active ? "text-brand" : "text-muted"
-              }`}
-            >
-              <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 1.9} />
-              <span className={`text-[10px] ${active ? "font-extrabold" : "font-semibold"}`}>
-                {item.label}
-              </span>
-            </Link>
-          );
-        })}
+        <div className="h-[60px] flex items-center justify-around px-1">
+          {PRIMARY_NAV.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-col items-center justify-center gap-0.5 flex-1 max-w-[78px] h-12 rounded-xl transition ${
+                  active ? "text-brand" : "text-muted hover:text-ink"
+                }`}
+              >
+                <div
+                  className={`w-8 h-6 rounded-full flex items-center justify-center transition ${
+                    active ? "bg-brand-soft" : ""
+                  }`}
+                >
+                  <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.4 : 1.9} />
+                </div>
+                <span className={`text-[10px] leading-none truncate ${active ? "font-extrabold" : "font-semibold"}`}>
+                  {item.label === "My Classes" ? "Classes" : item.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
       </nav>
 
-      {/* Mobile Slide-Over Drawer */}
+      {/* Mobile Slide-Over Drawer (mirrors DevSamDrawerContent) */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
@@ -262,15 +317,18 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
           <aside className="relative z-10 w-72 max-w-[85vw] bg-card h-full border-r border-border-strong flex flex-col p-4">
             <div className="flex items-center justify-between pb-4 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-input bg-ink text-card flex items-center justify-center">
-                  <GraduationCap className="w-5 h-5" />
-                </div>
+                <img
+                  src="/images/devsam-logo.png"
+                  alt="DevSam Academy"
+                  className="w-9 h-9 rounded-input object-cover border border-border"
+                />
                 <div>
                   <p className="text-sm font-extrabold text-ink">DevSam Academy</p>
                   <Badge tone="brand" className="mt-0.5">{goalLabel}</Badge>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close drawer"
                 className="w-9 h-9 rounded-lg hover:bg-well flex items-center justify-center text-slate"
@@ -280,16 +338,27 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             </div>
 
             <div className="py-4 space-y-1 flex-1 overflow-y-auto">
-              <button
-                onClick={() => {
-                  setDrawerOpen(false);
-                  setGoalModalOpen(true);
-                }}
-                className="w-full mb-3 flex items-center justify-between px-3 h-10 rounded-input bg-well border border-border-strong text-xs font-extrabold text-ink"
-              >
-                <span>Change Exam Goal</span>
-                <ChevronDown className="w-4 h-4 text-muted" />
-              </button>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setGoalModalOpen(true);
+                  }}
+                  className="flex items-center justify-center gap-1.5 px-2.5 h-10 rounded-input bg-well border border-border-strong text-xs font-extrabold text-ink"
+                >
+                  <span className="truncate">Goal</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-muted shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="flex items-center justify-center gap-1.5 px-2.5 h-10 rounded-input bg-well border border-border-strong text-xs font-extrabold text-ink"
+                >
+                  {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                  <span>{isDark ? "Light" : "Dark"}</span>
+                </button>
+              </div>
               {[...PRIMARY_NAV, ...SECONDARY_NAV].map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href);
@@ -307,6 +376,25 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                   </Link>
                 );
               })}
+
+              <div className="pt-4 mt-4 border-t border-border space-y-1">
+                <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-muted mb-1">
+                  Support & Policies
+                </p>
+                {(["about", "privacy", "terms", "refund", "contact"] as LegalTopicKey[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      setLegalTopic(key);
+                    }}
+                    className="w-full text-left px-3 h-9 rounded-lg text-xs font-bold text-slate hover:bg-well hover:text-ink capitalize"
+                  >
+                    {key === "refund" ? "Refund Policy" : key}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="pt-3 border-t border-border">
@@ -340,6 +428,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
       <AuthModal />
       <GoalPickerModal />
+      <LegalModal topic={legalTopic} onClose={() => setLegalTopic(null)} />
       <ToastViewport toasts={toasts} onDismiss={dismissToast} />
     </div>
   );

@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   ExternalLink,
   FileText,
@@ -42,12 +44,14 @@ import {
   isSafeHttpUrl,
   youtubeEmbedUrl,
 } from "@/lib/utils";
+import { saveResumeEntry } from "@/lib/androidParity";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
 
-export default function BatchClassroomPage() {
+function BatchClassroomContent() {
   const params = useParams<{ batchId: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const playerRef = useRef<HTMLDivElement | null>(null);
   const { user, isEnrolled, getEnrollment, openAuthModal, toast } = useApp();
 
   const batchId = params?.batchId || "";
@@ -193,6 +197,20 @@ export default function BatchClassroomPage() {
       .finally(() => setLoadingLectures(false));
   }, [batchId, activeSubjectId, activeChapterId, user]);
 
+  // Persist last-viewed lecture for Home "Resume Lecture" card
+  useEffect(() => {
+    if (!activeLecture || !batchId || !batch) return;
+    if (!enrolled && !activeLecture.isFreePreview) return;
+    const sub = subjects.find((s) => s.id === activeSubjectId);
+    saveResumeEntry({
+      batchId,
+      batchTitle: batch.title,
+      lectureId: activeLecture.id,
+      lectureTitle: activeLecture.title,
+      subjectName: sub?.title,
+    });
+  }, [activeLecture, batchId, batch, enrolled, subjects, activeSubjectId]);
+
   const handleToggleComplete = async (lec: LectureNode) => {
     if (!user || !enrolled) {
       toast("Enroll in this batch to save lesson progress.", "info");
@@ -245,6 +263,17 @@ export default function BatchClassroomPage() {
     : "";
 
   const canWatchLecture = (lec: LectureNode) => enrolled || !!lec.isFreePreview;
+
+  const activeLectureIdx = activeLecture
+    ? lectures.findIndex((l) => l.id === activeLecture.id)
+    : -1;
+
+  const selectLectureAndScroll = (lec: LectureNode) => {
+    setActiveLecture(lec);
+    if (typeof window !== "undefined" && window.innerWidth < 1024 && playerRef.current) {
+      playerRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   if (loading) {
     return <Card className="py-16 text-center text-sm text-muted">Loading classroom…</Card>;
@@ -398,7 +427,7 @@ export default function BatchClassroomPage() {
           </div>
 
           {/* Right: Inline Theater Video Player + Lecture List */}
-          <div className="lg:col-span-8 space-y-4">
+          <div ref={playerRef} className="lg:col-span-8 space-y-4 scroll-mt-20">
             {!user ? (
               <EmptyState
                 icon={<Lock className="w-6 h-6" />}
@@ -509,6 +538,29 @@ export default function BatchClassroomPage() {
                             </div>
                           </div>
                         )}
+                      {lectures.length > 1 && activeLectureIdx >= 0 && (
+                        <div className="flex items-center justify-between gap-2 pt-3 border-t border-border">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={activeLectureIdx <= 0}
+                            onClick={() => selectLectureAndScroll(lectures[activeLectureIdx - 1])}
+                          >
+                            <ChevronLeft className="w-4 h-4" /> Previous
+                          </Button>
+                          <span className="text-[11px] font-bold text-muted tabular-nums">
+                            {activeLectureIdx + 1} / {lectures.length}
+                          </span>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={activeLectureIdx >= lectures.length - 1}
+                            onClick={() => selectLectureAndScroll(lectures[activeLectureIdx + 1])}
+                          >
+                            Next <ChevronRight className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   </Card>
                 )}
@@ -525,7 +577,7 @@ export default function BatchClassroomPage() {
                       return (
                         <button
                           key={lec.id}
-                          onClick={() => setActiveLecture(lec)}
+                          onClick={() => selectLectureAndScroll(lec)}
                           className={`w-full py-3 px-2 rounded-lg flex items-center justify-between gap-3 text-left transition ${
                             isCurrent ? "bg-brand-soft/60" : "hover:bg-well/60"
                           }`}
@@ -751,5 +803,13 @@ export default function BatchClassroomPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function BatchClassroomPage() {
+  return (
+    <Suspense fallback={<Card className="py-16 text-center text-sm text-muted">Loading classroom…</Card>}>
+      <BatchClassroomContent />
+    </Suspense>
   );
 }

@@ -1,12 +1,12 @@
 "use client";
 
-import React from "react";
-import { ShieldCheck, Target, Check, GraduationCap, Terminal } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { ShieldCheck, Target, Check, Terminal, AlertTriangle, Copy, Search, Sparkles } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { VALID_CATEGORIES, type CategoryOption } from "@/lib/types";
 import { missingEnvKeys, FIRESTORE_DATABASE_ID } from "@/lib/firebase";
 import { normalizeCategory } from "@/lib/utils";
-import { Badge, Button, Modal } from "./ui";
+import { Badge, Button, Input, Modal } from "./ui";
 
 const CATEGORY_INFO: Record<CategoryOption, string> = {
   All: "Browse every batch, test series & note",
@@ -20,9 +20,11 @@ export const AuthModal: React.FC = () => {
   const {
     authModalOpen,
     authModalReason,
+    authModalError,
     closeAuthModal,
     signInWithGoogle,
     isConfigured,
+    toast,
   } = useApp();
 
   return (
@@ -35,15 +37,59 @@ export const AuthModal: React.FC = () => {
     >
       <div className="space-y-5">
         <div className="flex flex-col items-center text-center space-y-2 py-2">
-          <div className="w-14 h-14 rounded-2xl bg-brand-soft text-brand flex items-center justify-center">
-            <GraduationCap className="w-7 h-7" />
-          </div>
+          <img
+            src="/images/devsam-logo.png"
+            alt="DevSam Academy"
+            className="w-16 h-16 rounded-2xl object-cover border border-border-strong shadow-sm"
+          />
           <Badge tone="brand">Instant Cross-Device Sync</Badge>
           <p className="text-sm text-slate max-w-xs">
             {authModalReason ||
               "Access enrolled classes, attempt timed MCQ tests, track daily streak, and save bookmarks."}
           </p>
         </div>
+
+        {authModalError?.code === "auth/unauthorized-domain" ? (
+          <div className="rounded-input border border-warning/40 bg-warning-soft p-3.5 space-y-2.5 text-left">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-warning">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              Domain not enabled for Sign-In
+            </div>
+            <p className="text-xs text-slate leading-relaxed">
+              Google Sign-In is temporarily unavailable on this web address. Open{" "}
+              <a
+                href="https://gurukul-web-wheat.vercel.app"
+                className="font-bold text-brand hover:underline"
+              >
+                gurukul-web-wheat.vercel.app
+              </a>{" "}
+              or share the domain below with the admin to enable it.
+            </p>
+            {authModalError.hostname && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-border-strong bg-card px-2.5 py-1.5">
+                <code className="text-xs font-mono font-bold text-ink truncate">
+                  {authModalError.hostname}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(authModalError.hostname || "");
+                    toast(`Copied ${authModalError.hostname}`);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline shrink-0"
+                >
+                  <Copy className="w-3.5 h-3.5" /> Copy
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          authModalError && (
+            <div className="rounded-input border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-xs font-bold text-danger">
+              {authModalError.message}
+            </div>
+          )
+        )}
 
         {!isConfigured ? (
           <div className="rounded-input border border-warning/30 bg-warning-soft p-3.5 text-xs text-warning space-y-1.5">
@@ -93,17 +139,68 @@ export const GoalPickerModal: React.FC = () => {
     setGoal,
   } = useApp();
 
-  const popularExams = (goalCatalog?.popularExams || []).filter((g) => g.isEnabled);
+  const [queryText, setQueryText] = useState("");
+  const q = queryText.trim().toLowerCase();
+
+  const matchGoal = (title?: string, shortLabel?: string, subtitle?: string) => {
+    if (!q) return true;
+    return `${title || ""} ${shortLabel || ""} ${subtitle || ""}`.toLowerCase().includes(q);
+  };
+
+  const popularExams = useMemo(
+    () =>
+      (goalCatalog?.popularExams || []).filter(
+        (g) => g.isEnabled && matchGoal(g.title, g.shortLabel, g.subtitle)
+      ),
+    [goalCatalog, q]
+  );
+
+  const allExams = useMemo(
+    () =>
+      (goalCatalog?.allExams || []).filter(
+        (g) => g.isEnabled && matchGoal(g.title, g.shortLabel, g.subtitle)
+      ),
+    [goalCatalog, q]
+  );
+
+  const otherOfferings = useMemo(
+    () =>
+      (goalCatalog?.otherOfferings || []).filter(
+        (g) => g.isEnabled && matchGoal(g.title, g.shortLabel, g.subtitle)
+      ),
+    [goalCatalog, q]
+  );
+
+  const hasAnyCatalog =
+    (goalCatalog?.popularExams?.length || 0) +
+      (goalCatalog?.allExams?.length || 0) +
+      (goalCatalog?.otherOfferings?.length || 0) >
+    0;
 
   return (
     <Modal
       open={goalModalOpen}
-      onClose={() => setGoalModalOpen(false)}
+      onClose={() => {
+        setQueryText("");
+        setGoalModalOpen(false);
+      }}
       title="Select Your Exam Goal"
       subtitle="Personalize batches, notes, and live class recommendations"
       maxWidth="max-w-lg"
     >
       <div className="space-y-5">
+        {hasAnyCatalog && (
+          <div className="relative">
+            <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Input
+              value={queryText}
+              onChange={(e) => setQueryText(e.target.value)}
+              placeholder="Search exams (NEET, JEE, Class 12, SSC...)"
+              className="pl-10"
+            />
+          </div>
+        )}
+
         <div className="space-y-2">
           <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
             Quick Categories
@@ -114,8 +211,10 @@ export const GoalPickerModal: React.FC = () => {
               return (
                 <button
                   key={cat}
+                  type="button"
                   onClick={() => {
                     void setGoal(cat, null);
+                    setQueryText("");
                     setGoalModalOpen(false);
                   }}
                   className={`press-scale flex items-start justify-between gap-2 p-3.5 rounded-input border text-left ${
@@ -146,14 +245,78 @@ export const GoalPickerModal: React.FC = () => {
                 return (
                   <button
                     key={g.id}
+                    type="button"
                     onClick={() => {
                       void setGoal(normalizeCategory(g.categoryGroup || g.title), g.title);
+                      setQueryText("");
                       setGoalModalOpen(false);
                     }}
                     className={`press-scale h-9 px-3.5 rounded-full text-xs font-bold border ${
                       active
                         ? "bg-ink text-card border-ink"
                         : "bg-card text-slate border-border-strong hover:bg-well"
+                    }`}
+                  >
+                    {g.shortLabel || g.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {allExams.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
+              All Exams ({allExams.length})
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {allExams.map((g) => {
+                const active = selectedGoalLabel === g.title;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      void setGoal(normalizeCategory(g.categoryGroup || g.title), g.title);
+                      setQueryText("");
+                      setGoalModalOpen(false);
+                    }}
+                    className={`press-scale h-9 px-3 rounded-full text-xs font-bold border ${
+                      active
+                        ? "bg-brand text-white border-brand"
+                        : "bg-canvas text-slate border-border hover:bg-well"
+                    }`}
+                  >
+                    {g.shortLabel || g.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {otherOfferings.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-muted flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-teal" /> Other Offerings
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {otherOfferings.map((g) => {
+                const active = selectedGoalLabel === g.title;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      void setGoal(normalizeCategory(g.categoryGroup || g.title), g.title);
+                      setQueryText("");
+                      setGoalModalOpen(false);
+                    }}
+                    className={`press-scale h-9 px-3 rounded-full text-xs font-bold border ${
+                      active
+                        ? "bg-pastel-teal-bg text-pastel-teal-fg border-teal/40"
+                        : "bg-canvas text-slate border-border hover:bg-well"
                     }`}
                   >
                     {g.shortLabel || g.title}

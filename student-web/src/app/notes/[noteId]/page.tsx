@@ -10,12 +10,14 @@ import {
   ExternalLink,
   FileText,
   Lock,
+  Share2,
 } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
 import { getClientDb } from "@/lib/firebase";
 import { useApp } from "@/lib/store";
 import type { StandaloneNote } from "@/lib/types";
 import { formatInr, isSafeHttpUrl } from "@/lib/utils";
+import { resolveNoteArtwork } from "@/lib/androidParity";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
 
 export default function NoteReaderPage() {
@@ -85,7 +87,27 @@ export default function NoteReaderPage() {
         >
           <ArrowLeft className="w-4 h-4" /> Notes Store
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={async () => {
+              const url = typeof window !== "undefined" ? window.location.href : `https://gurukul-web-wheat.vercel.app/notes/${note.id}`;
+              const text = `Read "${note.title}" on DevSam Academy Notes Store!`;
+              if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+                try {
+                  await navigator.share({ title: note.title, text, url });
+                  return;
+                } catch {
+                  // cancelled
+                }
+              }
+              window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener,noreferrer");
+            }}
+          >
+            <Share2 className="w-4 h-4" />
+            <span className="hidden sm:inline">Share</span>
+          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -96,7 +118,7 @@ export default function NoteReaderPage() {
                 subject: note.subject || "Notes",
                 itemType: "NOTE",
                 subtitle: note.chapterTitle,
-                bannerUrl: note.coverUrl,
+                bannerUrl: resolveNoteArtwork(note),
               })
             }
           >
@@ -116,18 +138,25 @@ export default function NoteReaderPage() {
         </div>
       </div>
 
-      <Card className="space-y-2">
-        <div className="flex flex-wrap gap-1.5">
-          <Badge tone="brand">{note.subject}</Badge>
-          <Badge tone="neutral">{note.category}</Badge>
-          <Badge tone="neutral">{note.medium}</Badge>
-          {note.board && <Badge tone="neutral">{note.board}</Badge>}
+      <Card className="flex flex-col sm:flex-row sm:items-center gap-4">
+        <img
+          src={resolveNoteArtwork(note)}
+          alt={note.title}
+          className="w-24 h-28 rounded-input object-cover border border-border shrink-0 bg-well"
+        />
+        <div className="space-y-2 min-w-0">
+          <div className="flex flex-wrap gap-1.5">
+            <Badge tone="brand">{note.subject}</Badge>
+            <Badge tone="neutral">{note.category}</Badge>
+            <Badge tone="neutral">{note.medium}</Badge>
+            {note.board && <Badge tone="neutral">{note.board}</Badge>}
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">{note.title}</h1>
+          <p className="text-xs text-muted">
+            By {note.authorName || "DevSam Academy"} • {note.pageCount} pages
+            {note.chapterTitle ? ` • ${note.chapterTitle}` : ""}
+          </p>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">{note.title}</h1>
-        <p className="text-xs text-muted">
-          By {note.authorName || "DevSam Academy"} • {note.pageCount} pages
-          {note.chapterTitle ? ` • ${note.chapterTitle}` : ""}
-        </p>
       </Card>
 
       {!unlocked ? (
@@ -160,7 +189,7 @@ export default function NoteReaderPage() {
         </div>
       ) : safePdf ? (
         <Card padded={false} className="overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-border bg-well flex items-center justify-between">
+          <div className="px-4 py-2.5 border-b border-border bg-well flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-extrabold text-slate">Document Viewer</span>
             <a
               href={note.pdfUrl}
@@ -168,13 +197,26 @@ export default function NoteReaderPage() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
             >
-              Open in new tab <ExternalLink className="w-3.5 h-3.5" />
+              Open Full Screen PDF <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+          <div className="sm:hidden p-4 bg-brand-soft/40 border-b border-border flex items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-slate">
+              For smoother pinch-zoom on phone, open the PDF full screen.
+            </p>
+            <a
+              href={note.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="press-scale h-9 px-3 rounded-lg bg-brand text-white text-xs font-extrabold inline-flex items-center shrink-0"
+            >
+              Open PDF
             </a>
           </div>
           <iframe
             src={note.pdfUrl}
             title={note.title}
-            className="w-full h-[78vh] bg-card"
+            className="w-full h-[65vh] sm:h-[78vh] bg-card"
           />
         </Card>
       ) : (

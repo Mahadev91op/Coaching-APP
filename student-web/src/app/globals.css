@@ -3,46 +3,94 @@
 @tailwind utilities;
 
 /*
- * DevSam Academy — Meta Astryx (meta/astryx) Semantic Token Layer
- * Warm off-white, airy academic light palette + calibrated warm obsidian dark mode.
- * Cascade-driven CSS custom properties enable zero-rerender paint-time theme switching.
+ * DevSam Academy — Exact Android Color.kt / Theme.kt Meta Astryx Semantic Tokens
+ * Subtle warm off-white, airy academic light palette + calibrated warm dark mode.
  */
 :root {
-  --astryx-canvas: 250 248 244; /* #FAF8F4 */
-  --astryx-well: 244 242 237; /* #F4F2ED */
-  --astryx-card: 255 255 255; /* #FFFFFF */
-  --astryx-border: 234 231 224; /* #EAE7E0 */
-  --astryx-border-strong: 217 212 201; /* #D9D4C9 */
-  --astryx-ink: 26 24 21; /* #1A1815 */
-  --astryx-slate: 69 62 53; /* #453E35 */
-  --astryx-muted: 110 101 90; /* #6E655A */
-  --astryx-brand: 79 70 229; /* #4F46E5 */
-  --astryx-brand-soft: 238 242 255;
-  --astryx-success: 22 163 74; /* #16A34A */
-  --astryx-success-soft: 236 253 245;
-  --astryx-warning: 180 83 9; /* #B45309 */
-  --astryx-warning-soft: 254 243 199;
-  --astryx-danger: 190 18 60; /* #BE123C */
-  --astryx-danger-soft: 255 241 242;
+  --astryx-canvas: 250 248 244; /* #FAF8F4 LightCanvas */
+  --astryx-well: 244 242 237; /* #F4F2ED LightSurface */
+  --astryx-card: 255 255 255; /* #FFFFFF LightSurfaceWhite */
+  --astryx-border: 234 231 224; /* #EAE7E0 LightBorder */
+  --astryx-border-strong: 217 212 201; /* #D9D4C9 LightBorderStrong */
+  --astryx-ink: 26 24 21; /* #1A1815 LightInk */
+  --astryx-slate: 69 62 53; /* #453E35 LightSlate */
+  --astryx-muted: 110 101 90; /* #6E655A LightMuted */
+  --astryx-brand: 79 70 229; /* #4F46E5 BrandIndigo */
+  --astryx-brand-soft: 239 237 253; /* #EFEDFD BrandIndigoSoft */
+  --astryx-violet: 124 58 237; /* #7C3AED BrandViolet */
+  --astryx-violet-soft: 244 238 254; /* #F4EEFE BrandVioletSoft */
+  --astryx-success: 22 163 74; /* #16A34A EmeraldAccent */
+  --astryx-success-soft: 234 248 239; /* #EAF8EF EmeraldSoft */
+  --astryx-teal: 15 118 110; /* #0F766E TealNotes */
+  --astryx-teal-soft: 230 246 242; /* #E6F6F2 TealSoft */
+  --astryx-warning: 180 83 9; /* #B45309 AmberFeatured */
+  --astryx-warning-soft: 253 245 227; /* #FDF5E3 AmberSoft */
+  --astryx-danger: 190 18 60; /* #BE123C RoseDiscount */
+  --astryx-danger-soft: 252 236 239; /* #FCECEF RoseSoft */
+  --astryx-whatsapp: 37 211 102; /* #25D366 WhatsAppBrand */
+
+  /* 9 Warm Pastel Pairs (Android Color.kt) */
+  --pastel-sky-bg: 236 244 250; /* #ECF4FA */
+  --pastel-sky-fg: 7 89 133; /* #075985 */
+  --pastel-mint-bg: 232 247 236; /* #E8F7EC */
+  --pastel-mint-fg: 22 101 52; /* #166534 */
+  --pastel-lemon-bg: 252 247 220; /* #FCF7DC */
+  --pastel-lemon-fg: 146 64 14; /* #92400E */
+  --pastel-cream-bg: 252 241 228; /* #FCF1E4 */
+  --pastel-cream-fg: 154 52 18; /* #9A3412 */
+  --pastel-amber-bg: 253 244 225; /* #FDF4E1 */
+  --pastel-amber-fg: 146 64 14; /* #92400E */
+  --pastel-rose-bg: 252 235 237; /* #FCEBED */
+  --pastel-rose-fg: 159 18 57; /* #9F1239 */
+  --pastel-lavender-bg: 242 238 252; /* #F2EEFC */
+  --pastel-lavender-fg: 91 33 182; /* #5B21B6 */
+  --pastel-butter-bg: 252 246 214; /* #FCF6D6 */
+  --pastel-butter-fg: 133 77 14; /* #854D0E */
+  --pastel-teal-bg: 230 245 242; /* #E6F5F2 */
+  --pastel-teal-fg: 17 94 89; /* #115E59 */
 }
 
 .dark {
-  --astryx-canvas: 18 17 14; /* #12110E */
-  --astryx-well: 36 33 27; /* #24211B */
-  --astryx-card: 27 25 21; /* #1B1915 */
-  --astryx-border: 53 48 39; /* #353027 */
-  --astryx-border-strong: 74 67 56; /* #4A4338 */
-  --astryx-ink: 247 243 234; /* #F7F3EA */
-  --astryx-slate: 214 206 192; /* #D6CEC0 */
-  --astryx-muted: 160 150 134; /* #A09686 */
-  --astryx-brand: 129 140 248; /* #818CF8 */
-  --astryx-brand-soft: 39 38 69;
-  --astryx-success: 34 197 94; /* #22C55E */
-  --astryx-success-soft: 20 48 32;
-  --astryx-warning: 245 158 11; /* #F59E0B */
-  --astryx-warning-soft: 56 41 16;
-  --astryx-danger: 251 113 133; /* #FB7185 */
-  --astryx-danger-soft: 61 24 34;
+  --astryx-canvas: 18 17 14; /* #12110E DarkCanvas */
+  --astryx-well: 36 33 27; /* #24211B DarkTint */
+  --astryx-card: 27 25 21; /* #1B1915 DarkSurface */
+  --astryx-border: 53 48 39; /* #353027 DarkBorder */
+  --astryx-border-strong: 74 67 56; /* #4A4338 DarkBorderStrong */
+  --astryx-ink: 247 243 234; /* #F7F3EA DarkInk */
+  --astryx-slate: 214 206 192; /* #D6CEC0 DarkSlate */
+  --astryx-muted: 160 150 134; /* #A09686 DarkMuted */
+  --astryx-brand: 129 140 248; /* #818CF8 DarkPrimary */
+  --astryx-brand-soft: 35 31 74; /* #231F4A DarkPrimarySoft */
+  --astryx-violet: 167 139 250; /* #A78BFA */
+  --astryx-violet-soft: 46 16 101; /* #2E1065 */
+  --astryx-success: 34 197 94; /* #22C55E DarkEmerald */
+  --astryx-success-soft: 14 41 24; /* #0E2918 DarkEmeraldSoft */
+  --astryx-teal: 45 212 191; /* #2DD4BF DarkTeal */
+  --astryx-teal-soft: 15 43 40; /* #0F2B28 DarkTealSoft */
+  --astryx-warning: 245 158 11; /* #F59E0B DarkAmber */
+  --astryx-warning-soft: 45 33 10; /* #2D210A DarkAmberSoft */
+  --astryx-danger: 251 113 133; /* #FB7185 DarkRose */
+  --astryx-danger-soft: 46 20 27; /* #2E141B DarkRoseSoft */
+  --astryx-whatsapp: 37 211 102; /* #25D366 */
+
+  --pastel-sky-bg: 21 37 48;
+  --pastel-sky-fg: 125 211 252;
+  --pastel-mint-bg: 17 41 26;
+  --pastel-mint-fg: 134 239 172;
+  --pastel-lemon-bg: 47 40 13;
+  --pastel-lemon-fg: 253 224 71;
+  --pastel-cream-bg: 51 33 16;
+  --pastel-cream-fg: 253 186 116;
+  --pastel-amber-bg: 51 36 12;
+  --pastel-amber-fg: 251 191 36;
+  --pastel-rose-bg: 52 21 32;
+  --pastel-rose-fg: 253 164 175;
+  --pastel-lavender-bg: 37 28 66;
+  --pastel-lavender-fg: 196 181 253;
+  --pastel-butter-bg: 51 43 13;
+  --pastel-butter-fg: 254 240 138;
+  --pastel-teal-bg: 16 42 40;
+  --pastel-teal-fg: 94 234 212;
 }
 
 @layer base {
@@ -54,7 +102,7 @@
   }
 
   body {
-    @apply bg-canvas text-ink font-sans min-h-screen;
+    @apply bg-canvas text-ink font-sans min-h-screen overflow-x-hidden;
   }
 
   h1, h2, h3, h4 {
@@ -66,11 +114,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle Astryx motion tokens */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Astryx motion tokens */
 @keyframes fadeUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -88,7 +148,7 @@
 }
 
 .animate-fade-up {
-  animation: fadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-drawer-in {
@@ -100,6 +160,13 @@
 }
 .press-scale:active {
   transform: scale(0.975);
+}
+
+/* Subtle warm atmospheric radial glow behind Home feed (mirrors HomeScreen.kt drawBehind) */
+.astryx-home-atmosphere {
+  background-image:
+    radial-gradient(circle at 92% 4%, rgb(var(--astryx-brand) / 0.06), transparent 44%),
+    radial-gradient(circle at 8% 14%, rgb(var(--astryx-success) / 0.05), transparent 36%);
 }
 
 /* Clean warm hero geometric backdrop */

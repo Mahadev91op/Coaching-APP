@@ -43,6 +43,12 @@ export interface ToastMessage {
   text: string;
 }
 
+export interface AuthModalError {
+  code: string;
+  message: string;
+  hostname?: string;
+}
+
 interface AppContextValue {
   user: User | null;
   profile: UserProfile | null;
@@ -63,6 +69,7 @@ interface AppContextValue {
   closeAuthModal: () => void;
   authModalOpen: boolean;
   authModalReason: string;
+  authModalError: AuthModalError | null;
   goalModalOpen: boolean;
   setGoalModalOpen: (open: boolean) => void;
   signInWithGoogle: () => Promise<boolean>;
@@ -108,6 +115,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalReason, setAuthModalReason] = useState("");
+  const [authModalError, setAuthModalError] = useState<AuthModalError | null>(null);
   const [afterLoginCb, setAfterLoginCb] = useState<(() => void) | null>(null);
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -332,12 +340,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const openAuthModal = useCallback((reason = "", onAfterLogin?: () => void) => {
     setAuthModalReason(reason);
     setAfterLoginCb(() => onAfterLogin || null);
+    setAuthModalError(null);
     setAuthModalOpen(true);
   }, []);
 
   const closeAuthModal = useCallback(() => {
     setAuthModalOpen(false);
     setAuthModalReason("");
+    setAuthModalError(null);
     setAfterLoginCb(null);
   }, []);
 
@@ -347,9 +357,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       toast("Firebase keys missing in .env.local.", "error");
       return false;
     }
+    setAuthModalError(null);
     try {
       await signInWithPopup(auth, googleProvider);
       setAuthModalOpen(false);
+      setAuthModalError(null);
       toast("Welcome to DevSam Academy!");
       if (afterLoginCb) {
         const cb = afterLoginCb;
@@ -358,7 +370,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       return true;
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Google Sign-In cancelled.", "error");
+      const code =
+        typeof err === "object" && err !== null && "code" in err
+          ? String((err as { code?: unknown }).code || "")
+          : "";
+      if (code === "auth/unauthorized-domain") {
+        const host = typeof window !== "undefined" ? window.location.hostname : "";
+        setAuthModalError({
+          code,
+          hostname: host,
+          message: `Sign-in is not yet enabled on ${host || "this domain"}. Please open gurukul-web-wheat.vercel.app or contact support.`,
+        });
+        toast("Sign-in domain is not authorized yet.", "error");
+      } else if (code === "auth/popup-blocked") {
+        const message = "Popup blocked by your browser. Please allow popups for this site and retry.";
+        setAuthModalError({ code, message });
+        toast(message, "error");
+      } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        toast("Sign-in popup closed. Tap Continue with Google to retry.", "info");
+      } else if (code === "auth/network-request-failed") {
+        const message = "Network error while connecting to Google Sign-In. Check your internet and try again.";
+        setAuthModalError({ code, message });
+        toast(message, "error");
+      } else {
+        const message = err instanceof Error ? err.message : "Google Sign-In failed.";
+        setAuthModalError({ code, message });
+        toast(message, "error");
+      }
       return false;
     }
   }, [afterLoginCb, toast]);
@@ -518,6 +556,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         closeAuthModal,
         authModalOpen,
         authModalReason,
+        authModalError,
         goalModalOpen,
         setGoalModalOpen,
         signInWithGoogle,

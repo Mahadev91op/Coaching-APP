@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Flag,
+  LayoutGrid,
   Languages,
   RotateCcw,
   Trophy,
@@ -25,7 +26,7 @@ import { getClientDb } from "@/lib/firebase";
 import { useApp } from "@/lib/store";
 import type { McqQuestion, TestLanguageMode, TestPaper } from "@/lib/types";
 import { formatDuration, formatExamTimer, formatMarks } from "@/lib/utils";
-import { Badge, Button, Card, EmptyState } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Modal } from "@/components/ui";
 
 interface ResultSummary {
   totalQuestions: number;
@@ -58,9 +59,12 @@ export default function McqTestEnginePage() {
   const [secondsLeft, setSecondsLeft] = useState(900);
   const [submitted, setSubmitted] = useState<ResultSummary | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
 
   const startEpochRef = useRef<number>(Date.now());
   const autoSubmittedRef = useRef(false);
+  const handleSubmitRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     const db = getClientDb();
@@ -170,6 +174,11 @@ export default function McqTestEnginePage() {
     setSubmitting(false);
   };
 
+  // Always keep latest submit handler ref so timer auto-submit never sends stale empty answers
+  useEffect(() => {
+    handleSubmitRef.current = handleSubmit;
+  });
+
   // Wall-clock countdown timer
   useEffect(() => {
     if (loading || submitted || questions.length === 0) return;
@@ -178,7 +187,7 @@ export default function McqTestEnginePage() {
         if (prev <= 1) {
           if (!autoSubmittedRef.current) {
             autoSubmittedRef.current = true;
-            void handleSubmit();
+            void handleSubmitRef.current();
           }
           return 0;
         }
@@ -399,19 +408,32 @@ export default function McqTestEnginePage() {
 
         <div className="flex items-center gap-2 shrink-0">
           <button
+            type="button"
+            onClick={() => setMobilePaletteOpen(true)}
+            aria-label="Open question palette"
+            className="lg:hidden h-9 px-2.5 rounded-lg border border-border-strong bg-card text-xs font-extrabold text-ink inline-flex items-center gap-1"
+          >
+            <LayoutGrid className="w-3.5 h-3.5 text-brand" />
+            <span className="tabular-nums">{counts.answered}/{questions.length}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() =>
               setLangMode((prev) =>
                 prev === "BILINGUAL" ? "HINDI" : prev === "HINDI" ? "ENGLISH" : "BILINGUAL"
               )
             }
-            className="h-9 px-3 rounded-lg border border-border-strong bg-well text-xs font-extrabold text-ink inline-flex items-center gap-1.5"
+            className="h-9 px-2.5 sm:px-3 rounded-lg border border-border-strong bg-well text-xs font-extrabold text-ink inline-flex items-center gap-1.5"
           >
             <Languages className="w-3.5 h-3.5 text-brand" />
-            {langMode === "BILINGUAL" ? "HI + EN" : langMode === "HINDI" ? "हिंदी" : "English"}
+            <span className="hidden sm:inline">
+              {langMode === "BILINGUAL" ? "HI + EN" : langMode === "HINDI" ? "हिंदी" : "English"}
+            </span>
           </button>
 
           <div
-            className={`h-9 px-3 rounded-lg border font-mono text-sm font-extrabold inline-flex items-center gap-1.5 tabular-nums ${
+            className={`h-9 px-2.5 sm:px-3 rounded-lg border font-mono text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 tabular-nums ${
               lowTime
                 ? "bg-danger-soft text-danger border-danger/30 animate-pulse"
                 : "bg-card text-ink border-border-strong"
@@ -504,7 +526,7 @@ export default function McqTestEnginePage() {
                 Save & Next →
               </Button>
             ) : (
-              <Button variant="success" loading={submitting} onClick={() => void handleSubmit()}>
+              <Button variant="success" loading={submitting} onClick={() => setConfirmSubmitOpen(true)}>
                 Submit Exam
               </Button>
             )}
@@ -557,12 +579,103 @@ export default function McqTestEnginePage() {
             variant="success"
             className="w-full"
             loading={submitting}
-            onClick={() => void handleSubmit()}
+            onClick={() => setConfirmSubmitOpen(true)}
           >
             Submit Final Test
           </Button>
         </Card>
       </div>
+
+      {/* Mobile Question Palette Modal */}
+      <Modal
+        open={mobilePaletteOpen}
+        onClose={() => setMobilePaletteOpen(false)}
+        title="Question Palette"
+        subtitle={`${counts.answered} answered • ${counts.marked} marked • ${counts.left} left`}
+        maxWidth="max-w-sm"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-5 gap-2">
+            {questions.map((_, i) => {
+              const isCur = i === currentIdx;
+              const isAns = answers[i] >= 0;
+              const isFlag = flagged[i];
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    setCurrentIdx(i);
+                    setMobilePaletteOpen(false);
+                  }}
+                  className={`h-10 rounded-lg text-xs font-extrabold border tabular-nums transition ${
+                    isCur
+                      ? "bg-ink text-card border-ink ring-2 ring-brand/40"
+                      : isFlag
+                      ? "bg-warning-soft text-warning border-warning/40"
+                      : isAns
+                      ? "bg-success-soft text-success border-success/40"
+                      : "bg-canvas text-slate border-border-strong hover:bg-well"
+                  }`}
+                >
+                  {i + 1}
+                </button>
+              );
+            })}
+          </div>
+          <Button
+            variant="success"
+            className="w-full"
+            onClick={() => {
+              setMobilePaletteOpen(false);
+              setConfirmSubmitOpen(true);
+            }}
+          >
+            Submit Final Test
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Confirm Submit Modal */}
+      <Modal
+        open={confirmSubmitOpen}
+        onClose={() => setConfirmSubmitOpen(false)}
+        title="Submit Exam Now?"
+        subtitle="Review your progress before finishing this test."
+        maxWidth="max-w-sm"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+            <div className="rounded-input border border-border bg-success-soft p-3">
+              <p className="text-xl font-extrabold text-success">{counts.answered}</p>
+              <p className="text-[11px] font-bold text-slate">Answered</p>
+            </div>
+            <div className="rounded-input border border-border bg-warning-soft p-3">
+              <p className="text-xl font-extrabold text-warning">{counts.marked}</p>
+              <p className="text-[11px] font-bold text-slate">Marked</p>
+            </div>
+            <div className="rounded-input border border-border bg-well p-3">
+              <p className="text-xl font-extrabold text-ink">{counts.left}</p>
+              <p className="text-[11px] font-bold text-slate">Unanswered</p>
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="secondary" onClick={() => setConfirmSubmitOpen(false)}>
+              Keep Solving
+            </Button>
+            <Button
+              variant="success"
+              loading={submitting}
+              onClick={() => {
+                setConfirmSubmitOpen(false);
+                void handleSubmit();
+              }}
+            >
+              Confirm Submit
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

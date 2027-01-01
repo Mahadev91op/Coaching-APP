@@ -1,6 +1,0 @@
-{
-  "summary":  "Full upgrade and Next.js 15.5 + React 19 migration plan for DevSam Academy Admin Panel (admin-panel/), adding Revenue/Order analytics charts, formula-safe CSV exports for Orders & Students, Live Razorpay backend /health check, Legacy batch_chapters CRUD manager with one-click tree migration, and full code/security audit.",
-  "updatedAt":  "2027-01-01T04:46:28.307680538Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}

@@ -233,8 +233,47 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <>
+            {/* Mobile Card List */}
+            <div className="md:hidden divide-y divide-border">
+              {filtered.map((s) => (
+                <div key={s.id} className="p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {s.photoUrl ? (
+                      <img
+                        src={s.photoUrl}
+                        alt={s.displayName || "Student"}
+                        className="w-10 h-10 rounded-full object-cover border border-border shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-brand-soft text-brand font-extrabold text-xs flex items-center justify-center shrink-0">
+                        {(s.displayName || s.email || "S").slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-ink truncate">
+                        {s.displayName || "Unnamed Student"}
+                      </p>
+                      <p className="text-xs text-muted truncate">{s.email}</p>
+                      <div className="flex items-center gap-2 mt-1 text-[11px] font-bold">
+                        <span className="text-slate truncate">{s.selectedGoalLabel || s.selectedCategory || "—"}</span>
+                        <span className="inline-flex items-center gap-0.5 text-warning tabular-nums shrink-0">
+                          <Flame className="w-3 h-3" /> {s.streakDays || 0}d
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <Button variant="secondary" size="sm" onClick={() => openStudent(s)} className="shrink-0">
+                    <Eye className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-well/70 border-b border-border text-[11px] font-extrabold uppercase tracking-wider text-muted">
                   <th className="px-4 py-3">Student</th>
@@ -294,6 +333,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 

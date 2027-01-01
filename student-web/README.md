@@ -4,7 +4,10 @@ Full responsive student website mirroring the DevSam Academy Android app and sha
 
 ## Setup
 1. Copy `.env.example` to `.env.local` and paste your Firebase Web App public config keys (same as `admin-panel/.env`).
-2. Ensure **Google Sign-In** is enabled in Firebase Authentication and add your web domain (e.g. `localhost`) under **Authorized domains**.
+2. Ensure **Google Sign-In** is enabled in Firebase Authentication and add these hostnames under **Authentication → Settings → Authorized domains** (without `https://` or trailing `/`):
+   - `localhost`
+   - `gurukul-web-wheat.vercel.app` (live Student Website)
+   - `coaching-app-navy-omega.vercel.app` (live Admin Panel)
 3. Run:
    ```bash
    npm install

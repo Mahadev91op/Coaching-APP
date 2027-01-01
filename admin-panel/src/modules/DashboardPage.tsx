@@ -369,8 +369,8 @@ export const DashboardPage: React.FC<{
                 <YAxis
                   type="category"
                   dataKey="name"
-                  width={160}
-                  tick={{ fontSize: 11, fill: "rgb(var(--astryx-ink))", fontWeight: 600 }}
+                  width={120}
+                  tick={{ fontSize: 10, fill: "rgb(var(--astryx-ink))", fontWeight: 600 }}
                   axisLine={false}
                   tickLine={false}
                 />

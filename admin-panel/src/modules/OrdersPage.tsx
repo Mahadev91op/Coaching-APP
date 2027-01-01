@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   XCircle,
   Eye,
+  Copy,
   RefreshCw,
   Download,
 } from "lucide-react";
@@ -37,6 +38,7 @@ type OrderTab = "PENDING" | "APPROVED" | "REJECTED" | "ALL";
 export const OrdersPage: React.FC<OrdersPageProps> = ({ orders, loading, onRefresh }) => {
   const { toast, user } = useAdmin();
   const [tab, setTab] = useState<OrderTab>("PENDING");
+  const [methodFilter, setMethodFilter] = useState<"ALL" | "UPI_MANUAL" | "RAZORPAY">("ALL");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<OrderRecord | null>(null);
   const [confirmApprove, setConfirmApprove] = useState<OrderRecord | null>(null);
@@ -60,6 +62,7 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ orders, loading, onRefre
       if (tab === "PENDING" && !isPending) return false;
       if (tab === "APPROVED" && o.status !== "APPROVED") return false;
       if (tab === "REJECTED" && o.status !== "REJECTED") return false;
+      if (methodFilter !== "ALL" && o.paymentMethod !== methodFilter) return false;
       if (!q) return true;
       return (
         (o.userName || "").toLowerCase().includes(q) ||
@@ -69,7 +72,7 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ orders, loading, onRefre
         (o.itemTitle || "").toLowerCase().includes(q)
       );
     });
-  }, [orders, tab, search]);
+  }, [orders, tab, methodFilter, search]);
 
   const statusBadge = (status: OrderRecord["status"]) => {
     if (status === "APPROVED") return <Badge tone="success">Approved</Badge>;
@@ -241,14 +244,26 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ orders, loading, onRefre
             ))}
           </div>
 
-          <div className="relative w-full lg:w-80">
-            <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input
-              placeholder="Search UTR, order code, name, or email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
+          <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
+            <select
+              value={methodFilter}
+              onChange={(e) => setMethodFilter(e.target.value as typeof methodFilter)}
+              aria-label="Filter by payment method"
+              className="h-10 px-3 rounded-input border border-border-strong bg-card text-xs font-bold text-ink"
+            >
+              <option value="ALL">All Methods</option>
+              <option value="UPI_MANUAL">UPI Manual</option>
+              <option value="RAZORPAY">Razorpay</option>
+            </select>
+            <div className="relative w-full lg:w-72">
+              <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                placeholder="Search UTR, order code, name..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9 h-10"
+              />
+            </div>
           </div>
         </div>
 
@@ -267,8 +282,55 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ orders, loading, onRefre
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <>
+            {/* Mobile Card List (zero horizontal scroll on phones) */}
+            <div className="md:hidden divide-y divide-border">
+              {filtered.map((o) => {
+                const canVerify = o.status !== "APPROVED";
+                return (
+                  <div key={o.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-ink truncate">
+                          {o.userName || "Student"}
+                        </p>
+                        <p className="text-xs text-muted truncate">{o.userEmail}</p>
+                      </div>
+                      <span className="text-base font-extrabold text-ink tabular-nums shrink-0">
+                        {formatInr(o.finalAmountInr)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-slate truncate">{o.itemTitle || o.itemId}</span>
+                      {statusBadge(o.status)}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-muted">
+                      <span className="truncate">UTR: {o.utrNumber || "—"}</span>
+                      <span className="shrink-0">{o.orderCode || o.id.slice(0, 8)}</span>
+                    </div>
+                    <div className="flex items-center gap-2 pt-1">
+                      <Button variant="secondary" size="sm" onClick={() => setSelected(o)} className="flex-1">
+                        <Eye className="w-3.5 h-3.5" /> Details
+                      </Button>
+                      {canVerify && (
+                        <Button variant="success" size="sm" onClick={() => setConfirmApprove(o)} className="flex-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                        </Button>
+                      )}
+                      {o.status !== "REJECTED" && o.status !== "APPROVED" && (
+                        <Button variant="danger" size="sm" onClick={() => setConfirmReject(o)}>
+                          <XCircle className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-well/70 border-b border-border text-[11px] font-extrabold uppercase tracking-wider text-muted">
                   <th className="px-4 py-3">Order / UTR</th>
@@ -354,6 +416,7 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ orders, loading, onRefre
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 
@@ -405,7 +468,27 @@ export const OrdersPage: React.FC<OrdersPageProps> = ({ orders, loading, onRefre
               <DetailRow label="Item" value={`${selected.itemTitle} (${selected.itemType})`} />
               <DetailRow label="Item ID" value={selected.itemId} mono />
               <DetailRow label="Payment Method" value={selected.paymentMethod || "UPI"} />
-              <DetailRow label="UTR Number" value={selected.utrNumber || "Not submitted"} mono />
+              <div className="flex items-start justify-between gap-4">
+                <span className="text-xs font-bold text-muted shrink-0">UTR Number</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-right text-ink font-semibold break-all font-mono text-xs">
+                    {selected.utrNumber || "Not submitted"}
+                  </span>
+                  {selected.utrNumber && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(selected.utrNumber || "");
+                        toast("UTR copied!");
+                      }}
+                      className="text-brand hover:opacity-80 shrink-0"
+                      aria-label="Copy UTR"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
               <DetailRow label="UPI ID Used" value={selected.upiIdUsed || "—"} mono />
               {selected.razorpayPaymentId && (
                 <DetailRow label="Razorpay Payment ID" value={selected.razorpayPaymentId} mono />

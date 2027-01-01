@@ -12,6 +12,7 @@ import {
   Clock,
   ExternalLink,
   PlayCircle,
+  Share2,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -28,6 +29,7 @@ import {
   youtubeThumbnail,
 } from "@/lib/utils";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
+import { resolveBatchArtwork } from "@/lib/androidParity";
 
 export default function BatchDetailPage() {
   const params = useParams<{ batchId: string }>();
@@ -97,26 +99,43 @@ export default function BatchDetailPage() {
     router.push(`/checkout/COURSE/${batch.id}`);
   };
 
+  const handleShareBatch = async () => {
+    const url = typeof window !== "undefined" ? window.location.href : `https://gurukul-web-wheat.vercel.app/batches/${batch.id}`;
+    const text = `Check out "${batch.title}" on DevSam Academy!`;
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: batch.title, text, url });
+        return;
+      } catch {
+        // user cancelled share
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener,noreferrer");
+  };
+
   return (
-    <div className="space-y-6 animate-fade-up">
-      <Link
-        href="/batches"
-        className="inline-flex items-center gap-1.5 text-sm font-bold text-slate hover:text-ink"
-      >
-        <ArrowLeft className="w-4 h-4" /> Back to Batches
-      </Link>
+    <div className="space-y-6 pb-20 lg:pb-0 animate-fade-up">
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          href="/batches"
+          className="inline-flex items-center gap-1.5 text-sm font-bold text-slate hover:text-ink"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Batches
+        </Link>
+        <Button variant="secondary" size="sm" onClick={() => void handleShareBatch()}>
+          <Share2 className="w-4 h-4" /> Share
+        </Button>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Left: Main Overview */}
         <div className="lg:col-span-2 space-y-6">
           <Card padded={false} className="overflow-hidden">
-            {isSafeHttpUrl(batch.bannerUrl) && (
-              <img
-                src={batch.bannerUrl}
-                alt={batch.title}
-                className="w-full h-56 sm:h-72 object-cover border-b border-border"
-              />
-            )}
+            <img
+              src={resolveBatchArtwork(batch)}
+              alt={batch.title}
+              className="w-full h-56 sm:h-72 object-cover border-b border-border"
+            />
             <div className="p-6 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="brand">{batch.classTag}</Badge>
@@ -350,7 +369,7 @@ export default function BatchDetailPage() {
                   subject: batch.classTag || "Batch",
                   itemType: "BATCH",
                   subtitle: batch.subtitle,
-                  bannerUrl: batch.bannerUrl,
+                  bannerUrl: resolveBatchArtwork(batch),
                 })
               }
             >
@@ -373,6 +392,35 @@ export default function BatchDetailPage() {
               Instant sync between Android app & Website • UPI QR & Razorpay supported
             </p>
           </Card>
+        </div>
+      </div>
+
+      {/* Sticky Mobile Enroll Bar (mirrors Android BatchDetailScreen bottom bar) */}
+      <div className="lg:hidden fixed bottom-[60px] inset-x-0 z-20 bg-card/95 backdrop-blur-md border-t border-border-strong px-4 py-2.5 pb-safe">
+        <div className="flex items-center justify-between gap-3 max-w-xl mx-auto">
+          <div className="min-w-0 tabular-nums">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-lg font-extrabold text-ink">
+                {batch.salePriceInr <= 0 ? "Free" : formatInr(batch.salePriceInr)}
+              </span>
+              {batch.mrpInr > batch.salePriceInr && (
+                <span className="text-xs text-muted line-through">
+                  {formatInr(batch.mrpInr)}
+                </span>
+              )}
+            </div>
+            {off > 0 && (
+              <p className="text-[11px] font-extrabold text-success leading-none">{off}% OFF</p>
+            )}
+          </div>
+          <Button
+            variant={enrolled ? "success" : "primary"}
+            size="md"
+            onClick={handleEnrollClick}
+            className="shrink-0 px-5"
+          >
+            {enrolled ? "Open Classroom" : "Enroll Now"}
+          </Button>
         </div>
       </div>
     </div>

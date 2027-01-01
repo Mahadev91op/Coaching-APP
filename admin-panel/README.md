@@ -21,7 +21,12 @@ npm run dev
 Open `http://localhost:3002`.
 
 ## Vercel Deploy
+- **Live Admin Panel:** `https://coaching-app-navy-omega.vercel.app`
+- **Live Student Website:** `https://gurukul-web-wheat.vercel.app`
 - **Framework Preset:** Next.js
 - **Root Directory:** `admin-panel`
 - Add the `NEXT_PUBLIC_*` keys from `.env.local` in Vercel Environment Variables.
-- Add your Vercel domain to Firebase Authentication → Authorized domains.
+- Add these hostnames under Firebase **Authentication → Settings → Authorized domains** (no `https://` or trailing `/`):
+  - `localhost`
+  - `coaching-app-navy-omega.vercel.app`
+  - `gurukul-web-wheat.vercel.app`

@@ -27,9 +27,43 @@ import { StudentsPage } from "./StudentsPage";
 import { SettingsPage } from "./SettingsPage";
 import { AdminsPage } from "./AdminsPage";
 
+const VALID_MODULES: AdminModule[] = [
+  "dashboard",
+  "batches",
+  "notes",
+  "courses",
+  "announcements",
+  "orders",
+  "coupons",
+  "students",
+  "goals",
+  "settings",
+  "admins",
+];
+
 const AdminWorkspace: React.FC = () => {
   const { status, toast } = useAdmin();
-  const [activeModule, setActiveModule] = useState<AdminModule>("dashboard");
+  const [activeModule, setActiveModuleState] = useState<AdminModule>("dashboard");
+
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, "") as AdminModule;
+    if (VALID_MODULES.includes(hash)) {
+      setActiveModuleState(hash);
+    }
+    const onHash = () => {
+      const next = window.location.hash.replace(/^#/, "") as AdminModule;
+      if (VALID_MODULES.includes(next)) setActiveModuleState(next);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const setActiveModule = useCallback((m: AdminModule) => {
+    setActiveModuleState(m);
+    if (typeof window !== "undefined") {
+      window.location.hash = m;
+    }
+  }, []);
 
   const [batches, setBatches] = useState<BatchItem[]>([]);
   const [notes, setNotes] = useState<StandaloneNote[]>([]);

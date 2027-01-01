@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Copy,
   CreditCard,
   QrCode,
   ShieldCheck,
@@ -37,6 +38,7 @@ import {
   isSafeHttpUrl,
 } from "@/lib/utils";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui";
+import { resolveBatchArtwork } from "@/lib/androidParity";
 
 declare global {
   interface Window {
@@ -100,13 +102,15 @@ export default function CheckoutPage() {
           if (itemType === "NOTE") {
             const n = itemSnap.data() as StandaloneNote;
             setItemTitle(n.title || itemId);
-            setBannerUrl(n.coverUrl || "");
+            setBannerUrl(
+              n.coverUrl && isSafeHttpUrl(n.coverUrl) ? n.coverUrl : "/images/notes-bundle.jpg"
+            );
             setMrpInr(Math.round(Number(n.mrpInr) || 0));
             setSalePriceInr(Math.round(Number(n.priceInr) || 0));
           } else {
             const b = itemSnap.data() as BatchItem;
             setItemTitle(b.title || itemId);
-            setBannerUrl(b.bannerUrl || "");
+            setBannerUrl(resolveBatchArtwork(b));
             setMrpInr(Math.round(Number(b.mrpInr) || 0));
             setSalePriceInr(Math.round(Number(b.salePriceInr) || 0));
           }
@@ -463,14 +467,37 @@ export default function CheckoutPage() {
                   <div className="p-3 bg-white rounded-xl border border-border-strong shrink-0">
                     <QRCodeSVG value={upiUri} size={156} />
                   </div>
-                  <div className="space-y-2 text-center sm:text-left min-w-0">
+                  <div className="space-y-2 text-center sm:text-left min-w-0 flex-1">
                     <p className="text-xs font-bold text-muted uppercase">Merchant UPI ID</p>
-                    <p className="text-sm font-mono font-extrabold text-ink break-all">
-                      {payConfig?.upiId}
-                    </p>
+                    <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                      <p className="text-sm font-mono font-extrabold text-ink break-all">
+                        {payConfig?.upiId}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(payConfig?.upiId || "");
+                          toast("UPI ID copied!");
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-extrabold text-brand hover:underline"
+                      >
+                        <Copy className="w-3.5 h-3.5" /> Copy
+                      </button>
+                    </div>
                     <p className="text-xs text-slate">
                       Pay exact amount <strong className="text-ink">{formatInr(finalAmountInr)}</strong>{" "}
-                      with order code <strong className="font-mono">{orderCode}</strong>.
+                      with order code{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(orderCode);
+                          toast(`Copied ${orderCode}`);
+                        }}
+                        className="font-mono font-extrabold text-brand hover:underline"
+                      >
+                        {orderCode}
+                      </button>
+                      .
                     </p>
                     <a
                       href={upiUri}
@@ -533,11 +560,11 @@ export default function CheckoutPage() {
             Order Summary
           </p>
           <div className="flex items-start gap-3">
-            {isSafeHttpUrl(bannerUrl) && (
+            {bannerUrl && (
               <img
                 src={bannerUrl}
                 alt={itemTitle}
-                className="w-16 h-16 rounded-lg object-cover border border-border shrink-0"
+                className="w-16 h-16 rounded-lg object-cover border border-border shrink-0 bg-well"
               />
             )}
             <div className="min-w-0">

@@ -5,20 +5,28 @@ import Link from "next/link";
 import {
   Bookmark,
   Copy,
+  Edit3,
   Flame,
   Gift,
   LogIn,
   LogOut,
+  MessageCircle,
+  Moon,
+  Share2,
+  ShieldCheck,
   ShoppingBag,
+  Sun,
   Target,
   Trophy,
 } from "lucide-react";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, doc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
 import { getClientDb } from "@/lib/firebase";
 import { useApp } from "@/lib/store";
 import type { TestAttemptRecord } from "@/lib/types";
 import { formatDuration, formatInr, formatTimestamp } from "@/lib/utils";
-import { Badge, Button, Card, EmptyState, SectionHeader } from "@/components/ui";
+import { SUPPORT_CONFIG, type LegalTopicKey } from "@/lib/androidParity";
+import { LegalModal } from "@/components/LegalModal";
+import { Badge, Button, Card, EmptyState, Field, Input, Modal, SectionHeader } from "@/components/ui";
 
 export default function ProfilePage() {
   const {
@@ -32,12 +40,19 @@ export default function ProfilePage() {
     preferredLanguage,
     setPreferredLanguage,
     setGoalModalOpen,
+    isDark,
+    toggleTheme,
     openAuthModal,
     logout,
     toast,
   } = useApp();
 
   const [attempts, setAttempts] = useState<TestAttemptRecord[]>([]);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [legalTopic, setLegalTopic] = useState<LegalTopicKey | null>(null);
 
   useEffect(() => {
     const db = getClientDb();
@@ -54,6 +69,52 @@ export default function ProfilePage() {
       setAttempts(rows);
     });
   }, [user]);
+
+  const openEdit = () => {
+    setEditName(profile?.displayName || user?.displayName || "");
+    setEditPhone(profile?.phoneE164 || "");
+    setEditOpen(true);
+  };
+
+  const handleSaveProfile = async () => {
+    const db = getClientDb();
+    if (!db || !user) return;
+    if (!editName.trim()) {
+      toast("Display name cannot be empty.", "error");
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      await setDoc(
+        doc(db, "users", user.uid),
+        {
+          displayName: editName.trim().slice(0, 80),
+          phoneE164: editPhone.trim().slice(0, 20),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      toast("Profile updated!");
+      setEditOpen(false);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not save profile", "error");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleShareReferral = async (code: string) => {
+    const text = `Join DevSam Academy using my referral code ${code} and get instant checkout savings! https://gurukul-web-wheat.vercel.app`;
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "DevSam Academy Referral", text });
+        return;
+      } catch {
+        // user cancelled share — ignore
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  };
 
   if (!user) {
     return (
@@ -78,11 +139,16 @@ export default function ProfilePage() {
     <div className="space-y-6 animate-fade-up max-w-5xl mx-auto">
       <SectionHeader
         title="My Profile"
-        subtitle="Account settings, streak progress, referral code, bookmarks & order history."
+        subtitle="Account settings, streak progress, referral code, orders, and support policies."
         action={
-          <Button variant="secondary" size="sm" onClick={() => void logout()}>
-            <LogOut className="w-4 h-4" /> Sign Out
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={openEdit}>
+              <Edit3 className="w-4 h-4" /> Edit Profile
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => void logout()}>
+              <LogOut className="w-4 h-4" /> Sign Out
+            </Button>
+          </div>
         }
       />
 
@@ -106,6 +172,9 @@ export default function ProfilePage() {
               {profile?.displayName || user.displayName || "Student"}
             </h2>
             <p className="text-xs text-muted truncate">{user.email}</p>
+            {profile?.phoneE164 && (
+              <p className="text-xs font-mono text-slate mt-0.5">{profile.phoneE164}</p>
+            )}
             <div className="flex flex-wrap gap-2 mt-2">
               <Badge tone="warning">
                 <Flame className="w-3 h-3" /> {profile?.streakDays || 1} Day Streak
@@ -124,14 +193,18 @@ export default function ProfilePage() {
             size="sm"
             onClick={() => void setPreferredLanguage(preferredLanguage === "hi" ? "en" : "hi")}
           >
-            {preferredLanguage === "hi" ? "Language: हिंदी" : "Language: English"}
+            {preferredLanguage === "hi" ? "हिंदी" : "English"}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={toggleTheme}>
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {isDark ? "Light" : "Dark"}
           </Button>
         </div>
       </Card>
 
-      {/* Referral Card */}
+      {/* Referral Card with Copy + Share */}
       {profile?.referralCode && (
-        <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-brand/30 bg-brand-soft/40">
+        <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-brand/30 bg-brand-soft/45">
           <div className="flex items-start gap-3">
             <div className="w-11 h-11 rounded-input bg-brand text-white flex items-center justify-center shrink-0">
               <Gift className="w-5 h-5" />
@@ -139,19 +212,29 @@ export default function ProfilePage() {
             <div>
               <h3 className="text-base font-extrabold text-ink">Share Your Referral Code</h3>
               <p className="text-xs text-slate">
-                Friends get checkout discounts when they apply your personal code.
+                Friends save up to {SUPPORT_CONFIG.referralDiscountPercent}% when applying your code at checkout.
               </p>
             </div>
           </div>
-          <button
-            onClick={() => {
-              navigator.clipboard?.writeText(profile.referralCode);
-              toast(`Copied referral code: ${profile.referralCode}`);
-            }}
-            className="press-scale inline-flex items-center gap-2 h-11 px-4 rounded-input bg-card border border-brand/40 font-mono text-sm font-extrabold text-brand shrink-0"
-          >
-            {profile.referralCode} <Copy className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(profile.referralCode);
+                toast(`Copied referral code: ${profile.referralCode}`);
+              }}
+              className="press-scale inline-flex items-center gap-2 h-11 px-4 rounded-input bg-card border border-brand/40 font-mono text-sm font-extrabold text-brand"
+            >
+              {profile.referralCode} <Copy className="w-4 h-4" />
+            </button>
+            <Button
+              variant="primary"
+              className="h-11"
+              onClick={() => void handleShareReferral(profile.referralCode)}
+            >
+              <Share2 className="w-4 h-4" /> Share
+            </Button>
+          </div>
         </Card>
       )}
 
@@ -170,7 +253,7 @@ export default function ProfilePage() {
                 <div>
                   <p className="text-sm font-extrabold text-ink">{o.itemTitle}</p>
                   <p className="text-xs text-muted font-mono">
-                    {o.orderCode || o.id.slice(0, 8)} • UTR: {o.utrNumber} • {formatTimestamp(o.createdAt)}
+                    {o.orderCode || o.id.slice(0, 8)} • UTR: {o.utrNumber || "—"} • {formatTimestamp(o.createdAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0 tabular-nums">
@@ -241,15 +324,20 @@ export default function ProfilePage() {
 
       {/* Bookmarks */}
       <Card className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Bookmark className="w-5 h-5 text-brand" />
-          <h3 className="text-base font-extrabold text-ink">Saved Bookmarks ({bookmarks.length})</h3>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Bookmark className="w-5 h-5 text-brand" />
+            <h3 className="text-base font-extrabold text-ink">Saved Bookmarks ({bookmarks.length})</h3>
+          </div>
+          <Link href="/classroom?tab=saved" className="text-xs font-extrabold text-brand hover:underline">
+            Manage in My Classes →
+          </Link>
         </div>
         {bookmarks.length === 0 ? (
           <p className="text-xs text-muted">Save batches or notes to quickly revisit them here.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {bookmarks.map((b) => (
+            {bookmarks.slice(0, 6).map((b) => (
               <Link
                 key={b.id}
                 href={b.itemType === "BATCH" ? `/batches/${b.noteId}` : `/notes/${b.noteId}`}
@@ -263,6 +351,55 @@ export default function ProfilePage() {
           </div>
         )}
       </Card>
+
+      {/* Legal, Policies & WhatsApp Support (mirrors Android ProfileScreen) */}
+      <Card className="space-y-3">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-success" />
+          <h3 className="text-base font-extrabold text-ink">Help & Policies</h3>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {(["about", "privacy", "terms", "refund", "contact"] as LegalTopicKey[]).map((key) => (
+            <Button key={key} variant="secondary" size="sm" onClick={() => setLegalTopic(key)}>
+              <span className="capitalize">{key === "refund" ? "Refund Policy" : key}</span>
+            </Button>
+          ))}
+          <a
+            href={`https://wa.me/${SUPPORT_CONFIG.whatsappDigits}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="press-scale inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-whatsapp text-white text-xs font-extrabold hover:opacity-90"
+          >
+            <MessageCircle className="w-4 h-4" /> WhatsApp Support
+          </a>
+        </div>
+      </Card>
+
+      {/* Edit Profile Modal */}
+      <Modal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Edit Profile"
+        subtitle="Changes sync directly to your Android & Web account"
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <Field label="Display Name" required>
+            <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Your full name" />
+          </Field>
+          <Field label="Phone Number" hint="Optional (e.g. +91 98765 43210)">
+            <Input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} placeholder="+91 ..." />
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setEditOpen(false)}>Cancel</Button>
+            <Button variant="primary" loading={savingProfile} onClick={() => void handleSaveProfile()}>
+              Save Changes
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <LegalModal topic={legalTopic} onClose={() => setLegalTopic(null)} />
     </div>
   );
 }

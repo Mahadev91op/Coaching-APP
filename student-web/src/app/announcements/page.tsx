@@ -1,16 +1,20 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { ExternalLink, Megaphone, Pin } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { ExternalLink, Megaphone, Pin, Search } from "lucide-react";
 import { collection, getDocs } from "firebase/firestore";
 import { getClientDb } from "@/lib/firebase";
 import type { AnnouncementItem } from "@/lib/types";
 import { formatIstDateTime, isSafeHttpUrl } from "@/lib/utils";
-import { Badge, Card, EmptyState, SectionHeader } from "@/components/ui";
+import { Badge, Card, EmptyState, Input, SectionHeader } from "@/components/ui";
+
+type NoticeFilter = "ALL" | "PINNED" | "URGENT" | "HIGH";
 
 export default function AnnouncementsPage() {
   const [items, setItems] = useState<AnnouncementItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<NoticeFilter>("ALL");
 
   useEffect(() => {
     const db = getClientDb();
@@ -38,6 +42,21 @@ export default function AnnouncementsPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter((a) => {
+      if (filter === "PINNED" && !a.isPinned) return false;
+      if (filter === "URGENT" && a.priority !== "URGENT") return false;
+      if (filter === "HIGH" && a.priority !== "HIGH") return false;
+      if (!q) return true;
+      return (
+        a.title.toLowerCase().includes(q) ||
+        a.message.toLowerCase().includes(q) ||
+        (a.category || "").toLowerCase().includes(q)
+      );
+    });
+  }, [items, search, filter]);
+
   return (
     <div className="space-y-6 animate-fade-up max-w-4xl mx-auto">
       <SectionHeader
@@ -45,23 +64,57 @@ export default function AnnouncementsPage() {
         subtitle="Exam notices, live class links, and important updates from DevSam Academy."
       />
 
+      {items.length > 0 && (
+        <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search announcements..."
+              className="pl-10"
+            />
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            {(["ALL", "PINNED", "URGENT", "HIGH"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                className={`press-scale h-8 px-3.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${
+                  filter === key
+                    ? "bg-ink text-card border-ink"
+                    : "bg-card text-slate border-border-strong hover:bg-well"
+                }`}
+              >
+                {key === "ALL" ? `All (${items.length})` : key[0] + key.slice(1).toLowerCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <Card className="py-12 text-center text-sm text-muted">Loading announcements…</Card>
-      ) : items.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Megaphone className="w-6 h-6" />}
-          title="No active announcements"
-          description="You are all caught up — new updates will show up here automatically."
+          title={items.length === 0 ? "No active announcements" : "No matching notices"}
+          description={
+            items.length === 0
+              ? "You are all caught up — new updates will show up here automatically."
+              : "Try switching filter tabs or clearing your search."
+          }
         />
       ) : (
         <div className="space-y-4">
-          {items.map((a) => (
+          {filtered.map((a) => (
             <Card key={a.id} className={`space-y-3 ${a.isPinned ? "border-brand/50" : ""}`}>
               {isSafeHttpUrl(a.bannerUrl) && (
                 <img
                   src={a.bannerUrl}
                   alt={a.title}
-                  className="w-full h-48 object-cover rounded-card border border-border"
+                  className="w-full h-44 sm:h-52 object-cover rounded-card border border-border"
                 />
               )}
               <div className="flex flex-wrap items-center gap-1.5">

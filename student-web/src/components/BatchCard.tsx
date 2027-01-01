@@ -2,9 +2,10 @@
 
 import React from "react";
 import Link from "next/link";
-import { Layers, Calendar, Bookmark, CheckCircle2 } from "lucide-react";
+import { Calendar, Bookmark, CheckCircle2 } from "lucide-react";
 import type { BatchItem } from "@/lib/types";
-import { discountPercent, formatInr, isSafeHttpUrl } from "@/lib/utils";
+import { discountPercent, formatInr } from "@/lib/utils";
+import { resolveBatchArtwork } from "@/lib/androidParity";
 import { useApp } from "@/lib/store";
 import { Badge } from "./ui";
 
@@ -13,21 +14,17 @@ export const BatchCard: React.FC<{ batch: BatchItem }> = ({ batch }) => {
   const enrolled = isEnrolled(batch.id);
   const bookmarked = isBookmarked(batch.id);
   const off = discountPercent(batch.mrpInr, batch.salePriceInr);
+  const bannerSrc = resolveBatchArtwork(batch);
 
   return (
     <div className="group rounded-panel border border-border-strong bg-card overflow-hidden flex flex-col hover:border-brand/50 transition">
-      <Link href={`/batches/${batch.id}`} className="relative h-44 bg-well block overflow-hidden">
-        {isSafeHttpUrl(batch.bannerUrl) ? (
-          <img
-            src={batch.bannerUrl}
-            alt={batch.title}
-            className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-          />
-        ) : (
-          <div className="w-full h-full astryx-hero-grid flex items-center justify-center text-brand">
-            <Layers className="w-10 h-10 opacity-70" />
-          </div>
-        )}
+      <Link href={`/batches/${batch.id}`} className="relative aspect-[16/9] bg-well block overflow-hidden">
+        <img
+          src={bannerSrc}
+          alt={batch.title}
+          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink/35 via-transparent to-transparent pointer-events-none" />
         <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
           {enrolled && (
             <Badge tone="success">
@@ -37,6 +34,7 @@ export const BatchCard: React.FC<{ batch: BatchItem }> = ({ batch }) => {
           {batch.statusLabel && <Badge tone="neutral">{batch.statusLabel}</Badge>}
         </div>
         <button
+          type="button"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -46,14 +44,14 @@ export const BatchCard: React.FC<{ batch: BatchItem }> = ({ batch }) => {
               subject: batch.classTag || "Batch",
               itemType: "BATCH",
               subtitle: batch.subtitle,
-              bannerUrl: batch.bannerUrl,
+              bannerUrl: bannerSrc,
             });
           }}
           aria-label="Bookmark batch"
-          className={`absolute top-3 right-3 w-9 h-9 rounded-full border flex items-center justify-center transition ${
+          className={`press-scale absolute top-3 right-3 w-9 h-9 rounded-full border flex items-center justify-center ${
             bookmarked
               ? "bg-brand text-white border-brand"
-              : "bg-card/90 text-ink border-border-strong hover:bg-card"
+              : "bg-card/95 text-ink border-border-strong hover:bg-card"
           }`}
         >
           <Bookmark className={`w-4 h-4 ${bookmarked ? "fill-current" : ""}`} />
@@ -61,10 +59,10 @@ export const BatchCard: React.FC<{ batch: BatchItem }> = ({ batch }) => {
       </Link>
 
       <div className="p-4 flex-1 flex flex-col">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-brand uppercase tracking-wider">
-          <span>{batch.classTag}</span>
+        <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-brand uppercase tracking-wider">
+          <span>{batch.classTag || "Batch"}</span>
           <span>•</span>
-          <span>{batch.medium}</span>
+          <span>{batch.medium || "Hindi"}</span>
           {batch.board && (
             <>
               <span>•</span>
@@ -90,17 +88,17 @@ export const BatchCard: React.FC<{ batch: BatchItem }> = ({ batch }) => {
         )}
 
         <div className="mt-auto pt-3.5 border-t border-border flex items-center justify-between gap-2">
-          <div className="tabular-nums">
+          <div className="tabular-nums flex items-baseline flex-wrap gap-1.5">
             <span className="text-lg font-extrabold text-ink">
               {batch.salePriceInr <= 0 ? "Free" : formatInr(batch.salePriceInr)}
             </span>
             {batch.mrpInr > batch.salePriceInr && (
-              <span className="text-xs text-muted line-through ml-1.5">
+              <span className="text-xs text-muted line-through">
                 {formatInr(batch.mrpInr)}
               </span>
             )}
             {off > 0 && (
-              <Badge tone="success" className="ml-2">
+              <Badge tone="success">
                 {off}% OFF
               </Badge>
             )}

@@ -67,6 +67,24 @@ export const Input: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({
   />
 );
 
+export const Field: React.FC<{
+  label: string;
+  hint?: string;
+  required?: boolean;
+  children: React.ReactNode;
+}> = ({ label, hint, required, children }) => (
+  <div className="space-y-1.5">
+    <div className="flex items-center justify-between gap-2">
+      <label className="text-xs font-extrabold uppercase tracking-wider text-slate">
+        {label}
+        {required && <span className="text-danger ml-0.5">*</span>}
+      </label>
+      {hint && <span className="text-[11px] font-medium text-muted">{hint}</span>}
+    </div>
+    {children}
+  </div>
+);
+
 type BadgeTone = "neutral" | "brand" | "success" | "warning" | "danger";
 
 export const Badge: React.FC<{

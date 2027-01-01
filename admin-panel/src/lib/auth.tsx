@@ -18,6 +18,8 @@ interface AdminContextValue {
   status: AuthStatus;
   role: "SUPER_ADMIN" | "EDITOR" | null;
   authError: string;
+  authErrorCode: string;
+  blockedHostname: string;
   isDark: boolean;
   toggleTheme: () => void;
   loginWithGoogle: () => Promise<void>;
@@ -34,6 +36,8 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [status, setStatus] = useState<AuthStatus>(isFirebaseConfigured ? "loading" : "unconfigured");
   const [role, setRole] = useState<"SUPER_ADMIN" | "EDITOR" | null>(null);
   const [authError, setAuthError] = useState("");
+  const [authErrorCode, setAuthErrorCode] = useState("");
+  const [blockedHostname, setBlockedHostname] = useState("");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -78,6 +82,8 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const firestore = db;
     const unsub = onAuthStateChanged(auth, async (current) => {
       setAuthError("");
+      setAuthErrorCode("");
+      setBlockedHostname("");
       if (!current) {
         setUser(null);
         setRole(null);
@@ -118,10 +124,31 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const loginWithGoogle = useCallback(async () => {
     if (!auth) return;
     setAuthError("");
+    setAuthErrorCode("");
+    setBlockedHostname("");
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Google Sign-In cancelled or failed.");
+      const code =
+        typeof err === "object" && err !== null && "code" in err
+          ? String((err as { code?: unknown }).code || "")
+          : "";
+      setAuthErrorCode(code);
+      if (code === "auth/unauthorized-domain") {
+        const host = typeof window !== "undefined" ? window.location.hostname : "";
+        setBlockedHostname(host);
+        setAuthError(
+          `This domain (${host || "current host"}) is not yet allowed in Firebase Authentication.`
+        );
+      } else if (code === "auth/popup-blocked") {
+        setAuthError("Sign-in popup was blocked by your browser. Please allow popups for this site and try again.");
+      } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        setAuthError("Sign-in popup was closed before completing login.");
+      } else if (code === "auth/network-request-failed") {
+        setAuthError("Network error during Google Sign-In. Check your internet connection and retry.");
+      } else {
+        setAuthError(err instanceof Error ? err.message : "Google Sign-In cancelled or failed.");
+      }
     }
   }, []);
 
@@ -137,6 +164,8 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         status,
         role,
         authError,
+        authErrorCode,
+        blockedHostname,
         isDark,
         toggleTheme,
         loginWithGoogle,
